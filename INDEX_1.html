@@ -179,20 +179,22 @@
     // ========================================================
     // TODO: 1. မိမိ၏ Firebase Config ကို ဤနေရာတွင် အစားထိုးပါ
     // ========================================================
-    const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT_ID.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
-    };
+   // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyDfojAstWQ04XYDN6xV-CcrYBaKlE4waUE",
+  authDomain: "mingalarchat-645b7.firebaseapp.com",
+  projectId: "mingalarchat-645b7",
+  storageBucket: "mingalarchat-645b7.firebasestorage.app",
+  messagingSenderId: "948228742024",
+  appId: "1:948228742024:web:2e7be7a57c8b4b7754b83d",
+  measurementId: "G-ZSYB0KTK7W"
+};
 
     // ========================================================
     // TODO: 2. Admin Email နှင့် Google Sheet Web App URL ထည့်ပါ
     // ========================================================
-    const ADMIN_EMAIL = "admin@security.com"; 
-    const GOOGLE_SHEET_WEBAPP_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL";
+    const ADMIN_EMAIL = "inbin.hz2024@gmail.com"; 
+    const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxPALEjGBRkH_U8x6EkSuJUJExEUwvwSn4R5xTfYxOll6YppK4SPitZL4r8TZO_En31TQ/exec";
 
     // Initialize Firebase
     const app = initializeApp(firebaseConfig);
