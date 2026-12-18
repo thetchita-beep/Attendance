@@ -184,40 +184,77 @@
     </div>
 
     <!-- 3. SECURITY OFFICER / ADMIN DASHBOARD -->
-    <div id="officerSection" class="hidden p-6">
-      <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+    <div id="officerSection" class="hidden p-6 space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
           <h2 class="text-lg font-bold text-slate-800">Security Officer Dashboard</h2>
           <p class="text-xs text-gray-500">Logged in as: <span id="officerNameDisplay" class="font-semibold"></span></p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <label class="flex items-center text-xs bg-amber-50 border border-amber-300 px-2.5 py-1.5 rounded cursor-pointer">
-            <input type="checkbox" id="pendingOnlyFilter" onchange="renderOfficerTable()" class="mr-1.5"> Pending ခွင့်များသာပြရန်
-          </label>
           <button onclick="loadSheetData()" class="bg-blue-600 text-white text-sm px-3 py-1.5 rounded hover:bg-blue-700">Refresh</button>
           <button onclick="exportToCSV()" class="bg-emerald-600 text-white text-sm px-3 py-1.5 rounded hover:bg-emerald-700">Export CSV</button>
         </div>
       </div>
 
-      <div class="overflow-x-auto border rounded-lg">
-        <table class="w-full text-xs text-left text-gray-600">
-          <thead class="bg-slate-200 text-gray-800 uppercase">
-            <tr>
-              <th class="px-3 py-2">Name</th>
-              <th class="px-3 py-2">Position</th>
-              <th class="px-3 py-2">Location</th>
-              <th class="px-3 py-2">Date</th>
-              <th class="px-3 py-2">Time</th>
-              <th class="px-3 py-2">Status</th>
-              <th class="px-3 py-2">Leave Type</th>
-              <th class="px-3 py-2">Approval</th>
-              <th class="px-3 py-2">Action</th>
-            </tr>
-          </thead>
-          <tbody id="attendanceTableBody">
-            <tr><td colspan="9" class="text-center py-4">Loading data...</td></tr>
-          </tbody>
-        </table>
+      <!-- Pending Leave Requests Box (တစ်ယောက်ချင်းစီ Approve / Reject) -->
+      <div class="bg-amber-50 border border-amber-300 rounded-xl p-4">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-amber-950">⏳ Pending ခွင့်တင်ချက်များ</h3>
+            <span id="pendingCountBadge" class="bg-amber-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <span class="text-xs text-amber-800">ဝန်ထမ်းတစ်ဦးချင်းစီ၏ ခွင့်ကို နှိပ်၍ ဆုံးဖြတ်ပါ</span>
+        </div>
+
+        <div class="overflow-x-auto bg-white border border-amber-200 rounded-lg">
+          <table class="w-full text-xs text-left text-gray-700">
+            <thead class="bg-amber-100 text-amber-950 uppercase">
+              <tr>
+                <th class="px-3 py-2">Name</th>
+                <th class="px-3 py-2">Position</th>
+                <th class="px-3 py-2">Location</th>
+                <th class="px-3 py-2">Date</th>
+                <th class="px-3 py-2">Leave Type</th>
+                <th class="px-3 py-2">Reason</th>
+                <th class="px-3 py-2 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="pendingLeaveTableBody">
+              <tr><td colspan="7" class="text-center py-4 text-gray-500">Loading pending requests...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- All Attendance & Leave History -->
+      <div>
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+          <h3 class="text-sm font-bold text-slate-800">📋 All Attendance & Leave Records</h3>
+          <label class="flex items-center text-xs bg-slate-100 border px-2.5 py-1.5 rounded cursor-pointer">
+            <input type="checkbox" id="pendingOnlyFilter" onchange="renderOfficerTable()" class="mr-1.5"> Leave များသာပြရန်
+          </label>
+        </div>
+
+        <div class="overflow-x-auto border rounded-lg">
+          <table class="w-full text-xs text-left text-gray-600">
+            <thead class="bg-slate-200 text-gray-800 uppercase">
+              <tr>
+                <th class="px-3 py-2">Name</th>
+                <th class="px-3 py-2">Position</th>
+                <th class="px-3 py-2">Location</th>
+                <th class="px-3 py-2">Date</th>
+                <th class="px-3 py-2">Time</th>
+                <th class="px-3 py-2">Status</th>
+                <th class="px-3 py-2">Leave Type</th>
+                <th class="px-3 py-2">Approval</th>
+                <th class="px-3 py-2">Action</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceTableBody">
+              <tr><td colspan="9" class="text-center py-4">Loading data...</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -298,6 +335,7 @@
     let currentUserName = "";
     let pollTimer = null;
     let lastKnownDecisions = {};
+    let busyRequestIds = new Set();
 
     function getLocalDateString(date = new Date()) {
       const y = date.getFullYear();
@@ -327,6 +365,10 @@
       if (status === 'Rejected') return 'ခွင့်မပြုဘူး';
       if (status === 'Pending') return 'စောင့်ဆိုင်းဆဲ (Pending)';
       return status || '-';
+    }
+
+    function getRowKey(row) {
+      return row.RequestId || `${row.Name || ''}|${row.Date || ''}|${row.Time || ''}|${row.LeaveType || ''}`;
     }
 
     function stopPolling() {
@@ -460,7 +502,7 @@
 
       const payload = {
         action: 'create',
-        requestId: 'REQ-' + Date.now(),
+        requestId: 'REQ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         name: currentUserName,
         phone: (document.getElementById('attPhone')?.value || '').trim(),
         position,
@@ -515,24 +557,90 @@
     });
 
     window.loadSheetData = async function() {
-      const tbody = document.getElementById('attendanceTableBody');
       try {
         const res = await fetch(`${GOOGLE_SHEET_WEBAPP_URL}?t=${Date.now()}`);
         sheetRecords = await res.json();
+        renderPendingLeaves();
         window.renderOfficerTable();
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
+        document.getElementById('pendingLeaveTableBody').innerHTML =
+          '<tr><td colspan="7" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
+        document.getElementById('attendanceTableBody').innerHTML =
+          '<tr><td colspan="9" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
       }
     };
 
+    function createActionButtons(row) {
+      const wrap = document.createElement('div');
+      wrap.className = 'flex items-center justify-center gap-1.5 whitespace-nowrap';
+
+      const key = getRowKey(row);
+      const isBusy = busyRequestIds.has(key);
+
+      const approveBtn = document.createElement('button');
+      approveBtn.type = 'button';
+      approveBtn.textContent = isBusy ? '...' : 'Approve';
+      approveBtn.disabled = isBusy;
+      approveBtn.className = 'bg-emerald-600 text-white px-2.5 py-1 rounded font-semibold hover:bg-emerald-700 disabled:opacity-50 cursor-pointer';
+      approveBtn.onclick = () => updateApproval(row, 'Approved');
+
+      const rejectBtn = document.createElement('button');
+      rejectBtn.type = 'button';
+      rejectBtn.textContent = isBusy ? '...' : 'Reject';
+      rejectBtn.disabled = isBusy;
+      rejectBtn.className = 'bg-red-600 text-white px-2.5 py-1 rounded font-semibold hover:bg-red-700 disabled:opacity-50 cursor-pointer';
+      rejectBtn.onclick = () => updateApproval(row, 'Rejected');
+
+      wrap.appendChild(approveBtn);
+      wrap.appendChild(rejectBtn);
+      return wrap;
+    }
+
+    function renderPendingLeaves() {
+      const tbody = document.getElementById('pendingLeaveTableBody');
+      const badge = document.getElementById('pendingCountBadge');
+      const records = Array.isArray(sheetRecords) ? sheetRecords : [];
+
+      const pending = records.filter(
+        r => String(r.Status || '').trim() === 'Leave' && String(r.ApprovalStatus || '').trim() === 'Pending'
+      );
+
+      badge.textContent = String(pending.length);
+      tbody.innerHTML = '';
+
+      if (pending.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-gray-500">စောင့်ဆိုင်းနေသော ခွင့်တင်ချက် မရှိပါ။</td></tr>';
+        return;
+      }
+
+      pending.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-amber-100 hover:bg-amber-50/60';
+
+        [row.Name, row.Position, row.Location, row.Date, row.LeaveType, row.LeaveReason].forEach((val, idx) => {
+          const td = document.createElement('td');
+          td.className = `px-3 py-2 ${idx === 0 ? 'font-bold text-slate-900' : ''}`;
+          td.textContent = val ?? '';
+          tr.appendChild(td);
+        });
+
+        const actionTd = document.createElement('td');
+        actionTd.className = 'px-3 py-2 text-center';
+        actionTd.appendChild(createActionButtons(row));
+        tr.appendChild(actionTd);
+
+        tbody.appendChild(tr);
+      });
+    }
+
     window.renderOfficerTable = function() {
       const tbody = document.getElementById('attendanceTableBody');
-      const pendingOnly = document.getElementById('pendingOnlyFilter')?.checked;
+      const leaveOnly = document.getElementById('pendingOnlyFilter')?.checked;
       tbody.innerHTML = '';
 
       const rows = (Array.isArray(sheetRecords) ? sheetRecords : []).filter(r => {
-        if (!pendingOnly) return true;
-        return r.Status === 'Leave' && r.ApprovalStatus === 'Pending';
+        if (!leaveOnly) return true;
+        return String(r.Status || '').trim() === 'Leave';
       });
 
       if (rows.length === 0) {
@@ -561,20 +669,9 @@
         });
 
         const actionTd = document.createElement('td');
-        actionTd.className = 'px-3 py-2 space-x-1 whitespace-nowrap';
-        if (row.Status === 'Leave' && row.ApprovalStatus === 'Pending') {
-          const approveBtn = document.createElement('button');
-          approveBtn.textContent = 'ခွင့်ပြုသည်';
-          approveBtn.className = 'bg-emerald-600 text-white px-2.5 py-1 rounded hover:bg-emerald-700';
-          approveBtn.onclick = () => updateApproval(row.RequestId, 'Approved');
-
-          const rejectBtn = document.createElement('button');
-          rejectBtn.textContent = 'ခွင့်မပြုဘူး';
-          rejectBtn.className = 'bg-red-600 text-white px-2.5 py-1 rounded hover:bg-red-700';
-          rejectBtn.onclick = () => updateApproval(row.RequestId, 'Rejected');
-
-          actionTd.appendChild(approveBtn);
-          actionTd.appendChild(rejectBtn);
+        actionTd.className = 'px-3 py-2 text-center';
+        if (String(row.Status || '').trim() === 'Leave' && String(row.ApprovalStatus || '').trim() === 'Pending') {
+          actionTd.appendChild(createActionButtons(row));
         } else {
           actionTd.textContent = '-';
         }
@@ -583,8 +680,12 @@
       });
     };
 
-    async function updateApproval(requestId, decision) {
-      if (!requestId) return showAlert('RequestId မရှိသဖြင့် update လုပ်၍မရပါ။', 'error');
+    async function updateApproval(row, decision) {
+      const key = getRowKey(row);
+      busyRequestIds.add(key);
+      renderPendingLeaves();
+      window.renderOfficerTable();
+
       try {
         await fetch(GOOGLE_SHEET_WEBAPP_URL, {
           method: 'POST',
@@ -592,19 +693,31 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'updateApproval',
-            requestId,
+            requestId: row.RequestId || '',
+            name: row.Name || '',
+            date: row.Date || '',
+            time: row.Time || '',
+            leaveType: row.LeaveType || '',
             approvalStatus: decision,
             approvedBy: currentUserName
           })
         });
-        showAlert(`ခွင့်တင်ချက်ကို "${formatDecisionLabel(decision)}" အဖြစ် သတ်မှတ်ပြီးပါပြီ။`);
+
+        // Optimistic UI update so the row moves out immediately
+        row.ApprovalStatus = decision;
+        row.ApprovedBy = currentUserName;
+
+        showAlert(`${row.Name || 'ဝန်ထမ်း'} ၏ ခွင့်တင်ချက်ကို "${formatDecisionLabel(decision)}" အဖြစ် သတ်မှတ်ပြီးပါပြီ။`);
         setTimeout(() => window.loadSheetData(), 1200);
       } catch (err) {
         showAlert('Update error: ' + err.message, 'error');
+      } finally {
+        busyRequestIds.delete(key);
+        renderPendingLeaves();
+        window.renderOfficerTable();
       }
     }
 
-    // Staff: Load Own Leave Status + Notify on Officer Decision
     window.loadMyRequests = async function(showToast = false) {
       const body = document.getElementById('myRequestsBody');
       const badge = document.getElementById('leaveNotifyBadge');
@@ -613,12 +726,12 @@
         const res = await fetch(`${GOOGLE_SHEET_WEBAPP_URL}?t=${Date.now()}`);
         const all = await res.json();
         const mine = (Array.isArray(all) ? all : []).filter(
-          r => r.Status === 'Leave' && String(r.Name || '').trim() === currentUserName.trim()
+          r => String(r.Status || '').trim() === 'Leave' && String(r.Name || '').trim() === currentUserName.trim()
         );
 
         let newlyDecided = [];
         mine.forEach(r => {
-          const key = r.RequestId || `${r.Date}-${r.Time}-${r.LeaveType}`;
+          const key = getRowKey(r);
           const prev = lastKnownDecisions[key];
           const curr = r.ApprovalStatus;
           if (prev === 'Pending' && (curr === 'Approved' || curr === 'Rejected')) {
