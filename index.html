@@ -4,147 +4,180 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Security Attendance System</title>
-  <!-- Tailwind CSS for clean modern UI -->
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
 
-  <div class="w-full max-w-2xl bg-white rounded-xl shadow-lg overflow-hidden">
+  <div class="w-full max-w-4xl bg-white rounded-xl shadow-lg overflow-hidden">
     <!-- Header -->
     <div class="bg-slate-800 text-white p-5 flex justify-between items-center">
-      <h1 class="text-xl font-bold">🛡️ Security Attendance System</h1>
+      <div>
+        <h1 class="text-xl font-bold">🛡️ Security Attendance System</h1>
+        <p id="roleBadge" class="text-xs text-slate-300 hidden"></p>
+      </div>
       <button id="logoutBtn" class="hidden bg-red-500 hover:bg-red-600 text-sm px-3 py-1.5 rounded">Logout</button>
     </div>
 
-    <!-- Notification Alert -->
+    <!-- Alert -->
     <div id="alertBox" class="hidden m-4 p-3 rounded text-sm font-medium"></div>
 
-    <!-- 1. AUTH SECTION (User Login / Sign Up / Admin Login) -->
-    <div id="authSection" class="p-6">
-      <!-- Tabs -->
-      <div class="flex border-b mb-6">
-        <button onclick="switchTab('userLogin')" id="tab-userLogin" class="flex-1 py-2 font-semibold border-b-2 border-slate-800 text-slate-800">User Login</button>
-        <button onclick="switchTab('userSignup')" id="tab-userSignup" class="flex-1 py-2 font-semibold text-gray-500">User Sign Up</button>
-        <button onclick="switchTab('adminLogin')" id="tab-adminLogin" class="flex-1 py-2 font-semibold text-gray-500">Admin Login</button>
-      </div>
+    <!-- 1. PHONE OTP AUTH SECTION -->
+    <div id="authSection" class="p-6 max-w-md mx-auto">
+      <h2 class="text-lg font-bold text-slate-800 mb-4 text-center">Phone Number + OTP Login</h2>
 
-      <!-- User Login Form -->
-      <form id="userLoginForm" class="space-y-4">
+      <form id="phoneSendForm" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700">Email</label>
-          <input type="email" id="loginEmail" required class="w-full mt-1 p-2 border rounded-md" placeholder="security@example.com">
+          <label class="block text-sm font-medium text-gray-700">Name (အမည်)</label>
+          <input type="text" id="authName" required class="w-full mt-1 p-2 border rounded-md" placeholder="Mg Mg">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700">Password</label>
-          <input type="password" id="loginPassword" required class="w-full mt-1 p-2 border rounded-md" placeholder="••••••••">
+          <label class="block text-sm font-medium text-gray-700">Phone Number (Country code ပါရမည်)</label>
+          <input type="tel" id="phoneInput" required class="w-full mt-1 p-2 border rounded-md" placeholder="+959XXXXXXXXX">
         </div>
-        <button type="submit" class="w-full bg-slate-800 text-white py-2 rounded-md hover:bg-slate-700">Login</button>
+        <div id="recaptcha-container" class="flex justify-center"></div>
+        <button type="submit" id="sendOtpBtn" class="w-full bg-slate-800 text-white py-2.5 rounded-md font-semibold hover:bg-slate-700">
+          Send OTP
+        </button>
       </form>
 
-      <!-- User Sign Up Form -->
-      <form id="userSignupForm" class="hidden space-y-4">
+      <form id="otpVerifyForm" class="hidden space-y-4 mt-4 border-t pt-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700">Email</label>
-          <input type="email" id="signupEmail" required class="w-full mt-1 p-2 border rounded-md" placeholder="newuser@example.com">
+          <label class="block text-sm font-medium text-gray-700">OTP Code</label>
+          <input type="text" id="otpInput" required maxlength="6" class="w-full mt-1 p-2 border rounded-md tracking-widest text-center" placeholder="123456">
         </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700">Password (အနည်းဆုံး ၆ လုံး)</label>
-          <input type="password" id="signupPassword" minlength="6" required class="w-full mt-1 p-2 border rounded-md" placeholder="••••••••">
-        </div>
-        <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700">Sign Up</button>
-      </form>
-
-      <!-- Admin Login Form -->
-      <form id="adminLoginForm" class="hidden space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700">Admin Email</label>
-          <input type="email" id="adminEmail" required class="w-full mt-1 p-2 border rounded-md" placeholder="admin@security.com">
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700">Admin Password</label>
-          <input type="password" id="adminPassword" required class="w-full mt-1 p-2 border rounded-md" placeholder="••••••••">
-        </div>
-        <button type="submit" class="w-full bg-emerald-600 text-white py-2 rounded-md hover:bg-emerald-700">Admin Login</button>
+        <button type="submit" id="verifyOtpBtn" class="w-full bg-emerald-600 text-white py-2.5 rounded-md font-semibold hover:bg-emerald-700">
+          Verify & Login
+        </button>
+        <button type="button" id="resendOtpBtn" class="w-full text-sm text-slate-600 underline">
+          Change number / Resend
+        </button>
       </form>
     </div>
 
     <!-- 2. USER ATTENDANCE SECTION -->
     <div id="userSection" class="hidden p-6">
-      <p class="text-sm text-gray-600 mb-4">Logged in as: <span id="userEmailDisplay" class="font-bold text-slate-800"></span></p>
-      
+      <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+        <p class="text-sm text-gray-600">
+          Logged in as: <span id="userNameDisplay" class="font-bold text-slate-800"></span>
+          (<span id="userPhoneDisplay" class="text-slate-500"></span>)
+        </p>
+        <button type="button" onclick="loadMyRequests()" class="text-sm bg-slate-200 hover:bg-slate-300 px-3 py-1 rounded">
+          My Leave Status
+        </button>
+      </div>
+
       <form id="attendanceForm" class="space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Position Selection -->
-<div>
-  <label class="block text-sm font-medium text-gray-700">Position (ရာထူး)</label>
-  <select id="position" required onchange="toggleCustomInput('position', 'customPosition')" class="w-full mt-1 p-2 border rounded-md bg-white">
-    <option value="">-- ရွေးချယ်ပါ --</option>
-    <option value="Security Officer">Security Officer</option>
-    <option value="Supervisor">Supervisor</option>
-    <option value="Assistant Security Supervisor">Assistant Security Supervisor</option>
-    <option value="Security">Security</option>
-    <option value="Other">Other (အခြား - ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
-  </select>
-  <input type="text" id="customPosition" placeholder="ရာထူးအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
-</div>
+          <!-- Position -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Position (ရာထူး)</label>
+            <select id="position" required onchange="toggleCustomInput('position', 'customPosition')" class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Security Officer">Security Officer</option>
+              <option value="Supervisor">Supervisor</option>
+              <option value="Assistant Security Supervisor">Assistant Security Supervisor</option>
+              <option value="Security">Security</option>
+              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+            </select>
+            <input type="text" id="customPosition" placeholder="ရာထူးအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
+          </div>
 
-<!-- Location Selection -->
-<div>
-  <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
-  <select id="location" required onchange="toggleCustomInput('location', 'customLocation')" class="w-full mt-1 p-2 border rounded-md bg-white">
-    <option value="">-- ရွေးချယ်ပါ --</option>
-    <option value="Sector-1A">Sector-1A</option>
-    <option value="Sector-2">Sector-2</option>
-    <option value="Sector-3">Sector-3</option>
-    <option value="CCTV">CCTV</option>
-    <option value="TM">TM</option>
-    <option value="Gym">Gym</option>
-    <option value="Other">Other (အခြား - ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
-  </select>
-  <input type="text" id="customLocation" placeholder="နေရာအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
-</div>
+          <!-- Location -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
+            <select id="location" required onchange="toggleCustomInput('location', 'customLocation')" class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Sector-1A">Sector-1A</option>
+              <option value="Sector-2">Sector-2</option>
+              <option value="Sector-3">Sector-3</option>
+              <option value="CCTV">CCTV</option>
+              <option value="TM">TM</option>
+              <option value="Gym">Gym</option>
+              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+            </select>
+            <input type="text" id="customLocation" placeholder="နေရာအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
+          </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Date Selection -->
           <div>
             <label class="block text-sm font-medium text-gray-700">Date (ရက်စွဲ)</label>
             <input type="date" id="attDate" required class="w-full mt-1 p-2 border rounded-md">
           </div>
-
-          <!-- Time Selection -->
           <div>
             <label class="block text-sm font-medium text-gray-700">Time (အချိန်)</label>
             <input type="time" id="attTime" required class="w-full mt-1 p-2 border rounded-md">
           </div>
         </div>
 
-        <!-- Status Selection (In Time / Out Time / Leave) -->
+        <!-- Status -->
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">Attendance Type</label>
           <div class="grid grid-cols-3 gap-3">
             <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-green-50 has-[:checked]:bg-green-100 has-[:checked]:border-green-600">
-              <input type="radio" name="status" value="In Time" checked class="mr-2"> In Time
+              <input type="radio" name="status" value="In Time" checked onchange="toggleLeaveBox()" class="mr-2"> In Time
             </label>
             <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-orange-50 has-[:checked]:bg-orange-100 has-[:checked]:border-orange-600">
-              <input type="radio" name="status" value="Out Time" class="mr-2"> Out Time
+              <input type="radio" name="status" value="Out Time" onchange="toggleLeaveBox()" class="mr-2"> Out Time
             </label>
             <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-red-50 has-[:checked]:bg-red-100 has-[:checked]:border-red-600">
-              <input type="radio" name="status" value="Leave" class="mr-2"> Leave
+              <input type="radio" name="status" value="Leave" onchange="toggleLeaveBox()" class="mr-2"> Leave
             </label>
           </div>
         </div>
 
+        <!-- Leave Request Box -->
+        <div id="leaveBox" class="hidden p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
+          <p class="text-sm font-semibold text-amber-900">ခွင့်တင်ရန် (Security Officer ထံ Request ပို့မည်)</p>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">ခွင့်အမျိုးအစား (Leave Type)</label>
+            <select id="leaveType" onchange="toggleCustomInput('leaveType', 'customLeaveType')" class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Casual Leave">Casual Leave (ရှောင်တခင်ခွင့်)</option>
+              <option value="Medical Leave">Medical Leave (ဆေးခွင့်)</option>
+              <option value="Annual Leave">Annual Leave (နှစ်စဉ်ခွင့်)</option>
+              <option value="Emergency Leave">Emergency Leave (အရေးပေါ်ခွင့်)</option>
+              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+            </select>
+            <input type="text" id="customLeaveType" placeholder="ခွင့်အမျိုးအစား ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md bg-white">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">အကြောင်းပြချက် (Reason)</label>
+            <input type="text" id="leaveReason" class="w-full mt-1 p-2 border rounded-md bg-white" placeholder="ဥပမာ - ဆေးခန်းပြရန်">
+          </div>
+        </div>
+
         <button type="submit" id="submitAttBtn" class="w-full bg-slate-800 text-white py-2.5 rounded-md font-semibold hover:bg-slate-700">
-          Submit Attendance (Google Sheet သို့ပို့မည်)
+          Submit Attendance
         </button>
       </form>
+
+      <!-- User's own leave status table -->
+      <div id="myRequestsWrap" class="hidden mt-6">
+        <h3 class="text-sm font-bold text-slate-700 mb-2">My Leave Requests</h3>
+        <div class="overflow-x-auto border rounded-lg">
+          <table class="w-full text-xs text-left text-gray-600">
+            <thead class="bg-slate-100 text-gray-800 uppercase">
+              <tr>
+                <th class="px-3 py-2">Date</th>
+                <th class="px-3 py-2">Leave Type</th>
+                <th class="px-3 py-2">Reason</th>
+                <th class="px-3 py-2">Approval</th>
+              </tr>
+            </thead>
+            <tbody id="myRequestsBody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
-    <!-- 3. ADMIN DASHBOARD SECTION -->
-    <div id="adminSection" class="hidden p-6">
+    <!-- 3. SECURITY OFFICER / ADMIN DASHBOARD -->
+    <div id="officerSection" class="hidden p-6">
       <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
-        <h2 class="text-lg font-bold text-slate-800">Admin Dashboard - Attendance Logs</h2>
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Security Officer Dashboard</h2>
+          <p class="text-xs text-gray-500">Logged in as: <span id="officerNameDisplay" class="font-semibold"></span></p>
+        </div>
         <div class="space-x-2">
           <button onclick="loadSheetData()" class="bg-blue-600 text-white text-sm px-3 py-1.5 rounded hover:bg-blue-700">Refresh</button>
           <button onclick="exportToCSV()" class="bg-emerald-600 text-white text-sm px-3 py-1.5 rounded hover:bg-emerald-700">Export CSV</button>
@@ -152,37 +185,38 @@
       </div>
 
       <div class="overflow-x-auto border rounded-lg">
-        <table class="w-full text-sm text-left text-gray-600">
-          <thead class="bg-slate-200 text-gray-800 uppercase text-xs">
+        <table class="w-full text-xs text-left text-gray-600">
+          <thead class="bg-slate-200 text-gray-800 uppercase">
             <tr>
-              <th class="px-3 py-2">Email</th>
+              <th class="px-3 py-2">Name</th>
               <th class="px-3 py-2">Position</th>
               <th class="px-3 py-2">Location</th>
               <th class="px-3 py-2">Date</th>
               <th class="px-3 py-2">Time</th>
               <th class="px-3 py-2">Status</th>
+              <th class="px-3 py-2">Leave Type</th>
+              <th class="px-3 py-2">Approval</th>
+              <th class="px-3 py-2">Action</th>
             </tr>
           </thead>
           <tbody id="attendanceTableBody">
-            <tr><td colspan="6" class="text-center py-4">Loading data...</td></tr>
+            <tr><td colspan="9" class="text-center py-4">Loading data...</td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </div>
 
-     <!-- Firebase SDK v10 (Modular) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { 
-      getAuth, 
-      signInWithEmailAndPassword, 
-      createUserWithEmailAndPassword, 
-      signOut, 
-      onAuthStateChanged 
+    import {
+      getAuth,
+      RecaptchaVerifier,
+      signInWithPhoneNumber,
+      signOut,
+      onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-    // Firebase Config
     const firebaseConfig = {
       apiKey: "AIzaSyDfojAstWQ04XYDN6xV-CcrYBaKlE4waUE",
       authDomain: "mingalarchat-645b7.firebaseapp.com",
@@ -193,28 +227,32 @@
       measurementId: "G-ZSYB0KTK7W"
     };
 
-    const ADMIN_EMAIL = "inbin.hz2024@gmail.com"; 
+    // Security Officer Phone Numbers (E.164 format, e.g. "+959123456789")
+    const SECURITY_OFFICER_PHONES = [
+      "+959123456789"
+    ];
+
     const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwJnS6rCyZVB5TKOsp8lWrgdOUHRLXeGiOw64gk07Tb9pzMrOJpCHs3xGk609gB1K6nug/exec";
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
+    let confirmationResult = null;
+    let recaptchaVerifier = null;
     let sheetRecords = [];
+    let currentUserName = "";
 
-    // Helper: Get Local Date (YYYY-MM-DD) - Fixes UTC timezone bug
     function getLocalDateString(date = new Date()) {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
     }
 
-    // Default Date & Time set to Current Local Time
     const now = new Date();
     document.getElementById('attDate').value = getLocalDateString(now);
     document.getElementById('attTime').value = now.toTimeString().slice(0, 5);
 
-    // Helper: Show Alert
     function showAlert(message, type = 'success') {
       const box = document.getElementById('alertBox');
       box.textContent = message;
@@ -223,104 +261,160 @@
       setTimeout(() => box.classList.add('hidden'), 4000);
     }
 
-    // Auth State Listener
+    function isSecurityOfficer(phone) {
+      return SECURITY_OFFICER_PHONES.map(p => p.trim()).includes((phone || '').trim());
+    }
+
+    function setupRecaptcha() {
+      if (!recaptchaVerifier) {
+        recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+          size: 'normal'
+        });
+      }
+    }
+
+    // Send OTP
+    document.getElementById('phoneSendForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      currentUserName = document.getElementById('authName').value.trim();
+      const phone = document.getElementById('phoneInput').value.trim();
+
+      if (!currentUserName) {
+        showAlert('အမည် ထည့်ပါ။', 'error');
+        return;
+      }
+      localStorage.setItem('att_user_name', currentUserName);
+
+      const btn = document.getElementById('sendOtpBtn');
+      btn.disabled = true;
+      btn.textContent = 'Sending OTP...';
+
+      try {
+        setupRecaptcha();
+        confirmationResult = await signInWithPhoneNumber(auth, phone, recaptchaVerifier);
+        document.getElementById('otpVerifyForm').classList.remove('hidden');
+        showAlert('OTP ပို့ပြီးပါပြီ။ SMS ကို စစ်ဆေးပါ။');
+      } catch (err) {
+        showAlert('OTP Error: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send OTP';
+      }
+    });
+
+    // Verify OTP
+    document.getElementById('otpVerifyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = document.getElementById('otpInput').value.trim();
+      if (!confirmationResult) return;
+
+      const btn = document.getElementById('verifyOtpBtn');
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+
+      try {
+        await confirmationResult.confirm(code);
+        showAlert('Phone OTP Login အောင်မြင်ပါသည်။');
+      } catch (err) {
+        showAlert('Invalid OTP: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Verify & Login';
+      }
+    });
+
+    document.getElementById('resendOtpBtn').addEventListener('click', () => {
+      confirmationResult = null;
+      document.getElementById('otpVerifyForm').classList.add('hidden');
+      document.getElementById('otpInput').value = '';
+    });
+
+    // Auth State
     onAuthStateChanged(auth, (user) => {
       const authSec = document.getElementById('authSection');
       const userSec = document.getElementById('userSection');
-      const adminSec = document.getElementById('adminSection');
+      const officerSec = document.getElementById('officerSection');
       const logoutBtn = document.getElementById('logoutBtn');
+      const roleBadge = document.getElementById('roleBadge');
 
       if (user) {
+        currentUserName = localStorage.getItem('att_user_name') || document.getElementById('authName').value.trim() || user.phoneNumber;
         authSec.classList.add('hidden');
         logoutBtn.classList.remove('hidden');
+        roleBadge.classList.remove('hidden');
 
-        if (user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        if (isSecurityOfficer(user.phoneNumber)) {
+          roleBadge.textContent = 'Role: Security Officer (Approver)';
           userSec.classList.add('hidden');
-          adminSec.classList.remove('hidden');
+          officerSec.classList.remove('hidden');
+          document.getElementById('officerNameDisplay').textContent = `${currentUserName} (${user.phoneNumber})`;
           window.loadSheetData();
         } else {
-          adminSec.classList.add('hidden');
+          roleBadge.textContent = 'Role: Staff';
+          officerSec.classList.add('hidden');
           userSec.classList.remove('hidden');
-          document.getElementById('userEmailDisplay').textContent = user.email;
+          document.getElementById('userNameDisplay').textContent = currentUserName;
+          document.getElementById('userPhoneDisplay').textContent = user.phoneNumber || '';
+          window.loadMyRequests();
         }
       } else {
         authSec.classList.remove('hidden');
         userSec.classList.add('hidden');
-        adminSec.classList.add('hidden');
+        officerSec.classList.add('hidden');
         logoutBtn.classList.add('hidden');
+        roleBadge.classList.add('hidden');
       }
     });
 
-    // User Login
-    document.getElementById('userLoginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('loginEmail').value.trim();
-      const password = document.getElementById('loginPassword').value;
-      try {
-        await signInWithEmailAndPassword(auth, email, password);
-        showAlert('Login အောင်မြင်ပါသည်။');
-      } catch (err) {
-        showAlert(err.message, 'error');
-      }
-    });
-
-    // User Sign Up
-    document.getElementById('userSignupForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('signupEmail').value.trim();
-      const password = document.getElementById('signupPassword').value;
-      try {
-        await createUserWithEmailAndPassword(auth, email, password);
-        showAlert('အကောင့်ဖွင့်ခြင်း အောင်မြင်ပါသည်။');
-      } catch (err) {
-        showAlert(err.message, 'error');
-      }
-    });
-
-    // Admin Login
-    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('adminEmail').value.trim();
-      const password = document.getElementById('adminPassword').value;
-      if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-        showAlert('ဤအကောင့်သည် Admin အကောင့် မဟုတ်ပါ။', 'error');
-        return;
-      }
-      try {
-        await signInWithEmailAndPassword(auth, email, password);
-        showAlert('Admin အဖြစ် ဝင်ရောက်ပြီးပါပြီ။');
-      } catch (err) {
-        showAlert(err.message, 'error');
-      }
-    });
-
-    // Logout
     document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
 
-    // Submit Attendance to Google Sheet
+    // Submit Attendance / Leave Request
     document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!auth.currentUser) {
-        showAlert('ကျေးဇူးပြု၍ Login အရင်ဝင်ပါ။', 'error');
-        return;
-      }
+      if (!auth.currentUser) return;
 
       const posSelect = document.getElementById('position').value;
       const locSelect = document.getElementById('location').value;
+      const status = document.querySelector('input[name="status"]:checked').value;
 
-      const payload = {
-        email: auth.currentUser.email,
-        position: posSelect === 'Other' ? document.getElementById('customPosition').value.trim() : posSelect,
-        location: locSelect === 'Other' ? document.getElementById('customLocation').value.trim() : locSelect,
-        date: document.getElementById('attDate').value,
-        time: document.getElementById('attTime').value,
-        status: document.querySelector('input[name="status"]:checked').value
-      };
+      const position = posSelect === 'Other' ? document.getElementById('customPosition').value.trim() : posSelect;
+      const location = locSelect === 'Other' ? document.getElementById('customLocation').value.trim() : locSelect;
 
-      if (!payload.position || !payload.location) {
+      let leaveType = '';
+      let leaveReason = '';
+      let approvalStatus = 'Auto Approved';
+
+      if (status === 'Leave') {
+        const ltSelect = document.getElementById('leaveType').value;
+        leaveType = ltSelect === 'Other' ? document.getElementById('customLeaveType').value.trim() : ltSelect;
+        leaveReason = document.getElementById('leaveReason').value.trim();
+        approvalStatus = 'Pending';
+
+        if (!leaveType) {
+          showAlert('ခွင့်အမျိုးအစား ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
+          return;
+        }
+      }
+
+      if (!position || !location) {
         showAlert('Position နှင့် Location ကို ပြည့်စုံစွာ ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
         return;
       }
+
+      const payload = {
+        action: 'create',
+        requestId: 'REQ-' + Date.now(),
+        name: currentUserName,
+        phone: auth.currentUser.phoneNumber || '',
+        position,
+        location,
+        date: document.getElementById('attDate').value,
+        time: document.getElementById('attTime').value,
+        status,
+        leaveType,
+        leaveReason,
+        approvalStatus
+      };
 
       const btn = document.getElementById('submitAttBtn');
       btn.disabled = true;
@@ -333,7 +427,12 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
-        showAlert(`Attendance (${payload.status}) ကို Google Sheet သို့ ပေးပို့ပြီးပါပြီ။`);
+
+        showAlert(
+          status === 'Leave'
+            ? 'ခွင့်တင်ချက်ကို Security Officer ထံ ပို့ပြီးပါပြီ (Pending)။'
+            : `Attendance (${status}) ကို သိမ်းဆည်းပြီးပါပြီ။`
+        );
 
         document.getElementById('position').value = '';
         document.getElementById('location').value = '';
@@ -341,61 +440,152 @@
         document.getElementById('customLocation').value = '';
         document.getElementById('customPosition').classList.add('hidden');
         document.getElementById('customLocation').classList.add('hidden');
-        document.getElementById('customPosition').required = false;
-        document.getElementById('customLocation').required = false;
+        document.getElementById('leaveType').value = '';
+        document.getElementById('customLeaveType').value = '';
+        document.getElementById('customLeaveType').classList.add('hidden');
+        document.getElementById('leaveReason').value = '';
+        document.querySelector('input[name="status"][value="In Time"]').checked = true;
+        window.toggleLeaveBox();
+
+        setTimeout(() => window.loadMyRequests(), 1200);
       } catch (err) {
-        showAlert('Error sending data: ' + err.message, 'error');
+        showAlert('Error: ' + err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Submit Attendance (Google Sheet သို့ပို့မည်)';
+        btn.textContent = 'Submit Attendance';
       }
     });
 
-    // Load Data for Admin (Safe against XSS using textContent)
+    // Security Officer: Load All Records
     window.loadSheetData = async function() {
       const tbody = document.getElementById('attendanceTableBody');
-      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4">Loading data...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4">Loading data...</td></tr>';
       try {
         const res = await fetch(GOOGLE_SHEET_WEBAPP_URL);
-        if (!res.ok) throw new Error('Network response was not ok');
         sheetRecords = await res.json();
         tbody.innerHTML = '';
 
         if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
           return;
         }
 
-        const fields = ['Email', 'Position', 'Location', 'Date', 'Time', 'Status'];
         sheetRecords.forEach(row => {
           const tr = document.createElement('tr');
           tr.className = 'border-b hover:bg-gray-50';
-          fields.forEach(field => {
+
+          const cols = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'ApprovalStatus'];
+          cols.forEach(c => {
             const td = document.createElement('td');
-            td.className = field === 'Status' ? 'px-3 py-2 font-semibold' : 'px-3 py-2';
-            td.textContent = row[field] ?? '';
+            td.className = 'px-3 py-2';
+            if (c === 'ApprovalStatus') {
+              const val = row[c] || '';
+              if (val === 'Pending') td.className += ' text-amber-600 font-bold';
+              else if (val === 'Approved') td.className += ' text-emerald-600 font-bold';
+              else if (val === 'Rejected') td.className += ' text-red-600 font-bold';
+            }
+            td.textContent = row[c] ?? '';
             tr.appendChild(td);
           });
+
+          const actionTd = document.createElement('td');
+          actionTd.className = 'px-3 py-2 space-x-1 whitespace-nowrap';
+          if (row.Status === 'Leave' && row.ApprovalStatus === 'Pending') {
+            const approveBtn = document.createElement('button');
+            approveBtn.textContent = 'Approve';
+            approveBtn.className = 'bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700';
+            approveBtn.onclick = () => updateApproval(row.RequestId, 'Approved');
+
+            const rejectBtn = document.createElement('button');
+            rejectBtn.textContent = 'Reject';
+            rejectBtn.className = 'bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700';
+            rejectBtn.onclick = () => updateApproval(row.RequestId, 'Rejected');
+
+            actionTd.appendChild(approveBtn);
+            actionTd.appendChild(rejectBtn);
+          } else {
+            actionTd.textContent = '-';
+          }
+          tr.appendChild(actionTd);
           tbody.appendChild(tr);
         });
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။ Web App URL နှင့် Permissions ကို စစ်ဆေးပါ။</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
       }
     };
 
-    // Export CSV (With UTF-8 BOM for Myanmar text in Excel)
+    // Security Officer: Approve / Reject Leave
+    async function updateApproval(requestId, decision) {
+      if (!requestId) {
+        showAlert('RequestId မရှိသဖြင့် update လုပ်၍မရပါ။', 'error');
+        return;
+      }
+      try {
+        await fetch(GOOGLE_SHEET_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateApproval',
+            requestId,
+            approvalStatus: decision,
+            approvedBy: currentUserName
+          })
+        });
+        showAlert(`ခွင့်တင်ချက်ကို ${decision} အဖြစ် ပြောင်းပြီးပါပြီ။`);
+        setTimeout(() => window.loadSheetData(), 1000);
+      } catch (err) {
+        showAlert('Update error: ' + err.message, 'error');
+      }
+    }
+
+    // Staff: Load Own Leave Status
+    window.loadMyRequests = async function() {
+      const wrap = document.getElementById('myRequestsWrap');
+      const body = document.getElementById('myRequestsBody');
+      wrap.classList.remove('hidden');
+      body.innerHTML = '<tr><td colspan="4" class="text-center py-3">Loading...</td></tr>';
+
+      try {
+        const res = await fetch(GOOGLE_SHEET_WEBAPP_URL);
+        const all = await res.json();
+        const myPhone = auth.currentUser?.phoneNumber || '';
+        const mine = (Array.isArray(all) ? all : []).filter(r => r.Status === 'Leave' && r.Phone === myPhone);
+
+        body.innerHTML = '';
+        if (mine.length === 0) {
+          body.innerHTML = '<tr><td colspan="4" class="text-center py-3">ခွင့်တင်ထားတာ မရှိသေးပါ။</td></tr>';
+          return;
+        }
+
+        mine.forEach(r => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b';
+          ['Date', 'LeaveType', 'LeaveReason', 'ApprovalStatus'].forEach(k => {
+            const td = document.createElement('td');
+            td.className = 'px-3 py-2';
+            td.textContent = r[k] ?? '';
+            tr.appendChild(td);
+          });
+          body.appendChild(tr);
+        });
+      } catch (e) {
+        body.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-red-500">Error loading</td></tr>';
+      }
+    };
+
+    // Export CSV (Name only, no Email)
     window.exportToCSV = function() {
       if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
         showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
         return;
       }
-      const headers = ['Email', 'Position', 'Location', 'Date', 'Time', 'Status'];
-      const csvRows = [headers.join(',')];
-      sheetRecords.forEach(row => {
-        const values = headers.map(h => `"${(row[h] ?? '').toString().replace(/"/g, '""')}"`);
-        csvRows.push(values.join(','));
+      const headers = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'LeaveReason', 'ApprovalStatus'];
+      const rows = [headers.join(',')];
+      sheetRecords.forEach(r => {
+        rows.push(headers.map(h => `"${(r[h] ?? '').toString().replace(/"/g, '""')}"`).join(','));
       });
-      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -405,6 +595,27 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     };
-  </script>  
+  </script>
+
+  <script>
+    window.toggleCustomInput = function(selectId, inputId) {
+      const select = document.getElementById(selectId);
+      const input = document.getElementById(inputId);
+      if (select.value === 'Other') {
+        input.classList.remove('hidden');
+        input.required = true;
+        input.focus();
+      } else {
+        input.classList.add('hidden');
+        input.required = false;
+        input.value = '';
+      }
+    };
+
+    window.toggleLeaveBox = function() {
+      const status = document.querySelector('input[name="status"]:checked').value;
+      document.getElementById('leaveBox').classList.toggle('hidden', status !== 'Leave');
+    };
+  </script>
 </body>
 </html>
