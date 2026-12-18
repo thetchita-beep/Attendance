@@ -141,4 +141,567 @@
               <input type="radio" name="status" value="In Time" checked onchange="toggleLeaveBox()" class="mr-2"> In Time
             </label>
             <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-orange-50 has-[:checked]:bg-orange-100 has-[:checked]:border-orange-600">
-              <input type="radio" name="status" value="Out Time
+              <input type="radio" name="status" value="Out Time" onchange="toggleLeaveBox()" class="mr-2"> Out Time
+            </label>
+            <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-red-50 has-[:checked]:bg-red-100 has-[:checked]:border-red-600">
+              <input type="radio" name="status" value="Leave" onchange="toggleLeaveBox()" class="mr-2"> Leave
+            </label>
+          </div>
+        </div>
+
+        <!-- Leave Request Box -->
+        <div id="leaveBox" class="hidden p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
+          <p class="text-sm font-semibold text-amber-900">ခွင့်တင်ရန် (Security Officer ထံ Request ပို့မည်)</p>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">ခွင့်အမျိုးအစား (Leave Type)</label>
+            <select id="leaveType" onchange="toggleCustomInput('leaveType', 'customLeaveType')" class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Casual Leave">Casual Leave (ရှောင်တခင်ခွင့်)</option>
+              <option value="Medical Leave">Medical Leave (ဆေးခွင့်)</option>
+              <option value="Annual Leave">Annual Leave (နှစ်စဉ်ခွင့်)</option>
+              <option value="Emergency Leave">Emergency Leave (အရေးပေါ်ခွင့်)</option>
+              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+            </select>
+            <input type="text" id="customLeaveType" placeholder="ခွင့်အမျိုးအစား ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md bg-white">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">အကြောင်းပြချက် (Reason)</label>
+            <input type="text" id="leaveReason" class="w-full mt-1 p-2 border rounded-md bg-white" placeholder="ဥပမာ - ဆေးခန်းပြရန်">
+          </div>
+        </div>
+
+        <button type="submit" id="submitAttBtn" class="w-full bg-slate-800 text-white py-2.5 rounded-md font-semibold hover:bg-slate-700">
+          Submit Attendance
+        </button>
+      </form>
+
+      <!-- User's own leave status table -->
+      <div id="myRequestsWrap" class="hidden mt-6">
+        <h3 class="text-sm font-bold text-slate-700 mb-2">My Leave Requests</h3>
+        <div class="overflow-x-auto border rounded-lg">
+          <table class="w-full text-xs text-left text-gray-600">
+            <thead class="bg-slate-100 text-gray-800 uppercase">
+              <tr>
+                <th class="px-3 py-2">Date</th>
+                <th class="px-3 py-2">Leave Type</th>
+                <th class="px-3 py-2">Reason</th>
+                <th class="px-3 py-2">Approval</th>
+              </tr>
+            </thead>
+            <tbody id="myRequestsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. SECURITY OFFICER / ADMIN DASHBOARD -->
+    <div id="officerSection" class="hidden p-6">
+      <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Security Officer Dashboard</h2>
+          <p class="text-xs text-gray-500">Logged in as: <span id="officerNameDisplay" class="font-semibold"></span></p>
+        </div>
+        <div class="space-x-2">
+          <button onclick="loadSheetData()" class="bg-blue-600 text-white text-sm px-3 py-1.5 rounded hover:bg-blue-700">Refresh</button>
+          <button onclick="exportToCSV()" class="bg-emerald-600 text-white text-sm px-3 py-1.5 rounded hover:bg-emerald-700">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="w-full text-xs text-left text-gray-600">
+          <thead class="bg-slate-200 text-gray-800 uppercase">
+            <tr>
+              <th class="px-3 py-2">Name</th>
+              <th class="px-3 py-2">Position</th>
+              <th class="px-3 py-2">Location</th>
+              <th class="px-3 py-2">Date</th>
+              <th class="px-3 py-2">Time</th>
+              <th class="px-3 py-2">Status</th>
+              <th class="px-3 py-2">Leave Type</th>
+              <th class="px-3 py-2">Approval</th>
+              <th class="px-3 py-2">Action</th>
+            </tr>
+          </thead>
+          <tbody id="attendanceTableBody">
+            <tr><td colspan="9" class="text-center py-4">Loading data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      sendEmailVerification,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDfojAstWQ04XYDN6xV-CcrYBaKlE4waUE",
+      authDomain: "mingalarchat-645b7.firebaseapp.com",
+      projectId: "mingalarchat-645b7",
+      storageBucket: "mingalarchat-645b7.firebasestorage.app",
+      messagingSenderId: "948228742024",
+      appId: "1:948228742024:web:2e7be7a57c8b4b7754b83d",
+      measurementId: "G-ZSYB0KTK7W"
+    };
+
+    // Security Officer Email (Approve / Reject လုပ်နိုင်မည့် အကောင့်)
+    const SECURITY_OFFICER_EMAILS = [
+      "inbin.hz2024@gmail.com"
+    ];
+
+    const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwJnS6rCyZVB5TKOsp8lWrgdOUHRLXeGiOw64gk07Tb9pzMrOJpCHs3xGk609gB1K6nug/exec";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    let sheetRecords = [];
+    let currentUserName = "";
+
+    function getLocalDateString(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const now = new Date();
+    document.getElementById('attDate').value = getLocalDateString(now);
+    document.getElementById('attTime').value = now.toTimeString().slice(0, 5);
+
+    function showAlert(message, type = 'success') {
+      const box = document.getElementById('alertBox');
+      box.textContent = message;
+      box.className = `m-4 p-3 rounded text-sm font-medium ${type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+      box.classList.remove('hidden');
+      setTimeout(() => box.classList.add('hidden'), 4500);
+    }
+
+    function isSecurityOfficer(email) {
+      return SECURITY_OFFICER_EMAILS.map(e => e.toLowerCase().trim()).includes((email || '').toLowerCase().trim());
+    }
+
+    // Sign Up + Send Email Verification
+    document.getElementById('emailSignupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('signupEmail').value.trim();
+      const password = document.getElementById('signupPassword').value;
+
+      if (!name) {
+        showAlert('အမည် ထည့်ပါ။', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('signupBtn');
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        localStorage.setItem(`att_name_${cred.user.uid}`, name);
+        await sendEmailVerification(cred.user);
+        document.getElementById('verifyNotice').classList.remove('hidden');
+        showAlert('အကောင့်ဖွင့်ပြီးပါပြီ။ Email ထဲက Verification link ကို နှိပ်ပြီးမှ Login ပြန်ဝင်ပါ။');
+      } catch (err) {
+        showAlert('Sign Up Error: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign Up & Send Verification';
+      }
+    });
+
+    // Login
+    document.getElementById('emailLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      btn.textContent = 'Logging in...';
+
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        await cred.user.reload();
+
+        if (!cred.user.emailVerified) {
+          document.getElementById('verifyNotice').classList.remove('hidden');
+          showAlert('Email ကို Verify မလုပ်ရသေးပါ။ Inbox / Spam ကို စစ်ဆေးပါ။', 'error');
+          return;
+        }
+        showAlert('Login အောင်မြင်ပါသည်။');
+      } catch (err) {
+        showAlert('Login Error: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Login';
+      }
+    });
+
+    // Resend Verification Email
+    document.getElementById('resendVerifyBtn').addEventListener('click', async () => {
+      const user = auth.currentUser;
+      if (!user) {
+        showAlert('အရင် Login ဝင်ပြီးမှ Resend နှိပ်ပါ။', 'error');
+        return;
+      }
+      try {
+        await sendEmailVerification(user);
+        showAlert('Verification Email ပြန်ပို့ပြီးပါပြီ။');
+      } catch (err) {
+        showAlert('Resend Error: ' + err.message, 'error');
+      }
+    });
+
+    // Check Verified Status Again
+    document.getElementById('checkVerifiedBtn').addEventListener('click', async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      await user.reload();
+      if (user.emailVerified) {
+        document.getElementById('verifyNotice').classList.add('hidden');
+        showAlert('Email Verify ဖြစ်ပြီးပါပြီ။');
+        renderAuthenticatedUI(user);
+      } else {
+        showAlert('မပြီးသေးပါ။ Email ထဲက link ကို နှိပ်ပြီးမှ ထပ်စစ်ပါ။', 'error');
+      }
+    });
+
+    function renderAuthenticatedUI(user) {
+      const authSec = document.getElementById('authSection');
+      const userSec = document.getElementById('userSection');
+      const officerSec = document.getElementById('officerSection');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const roleBadge = document.getElementById('roleBadge');
+
+      currentUserName = localStorage.getItem(`att_name_${user.uid}`) || user.email.split('@')[0];
+      authSec.classList.add('hidden');
+      logoutBtn.classList.remove('hidden');
+      roleBadge.classList.remove('hidden');
+
+      if (isSecurityOfficer(user.email)) {
+        roleBadge.textContent = 'Role: Security Officer (Approver)';
+        userSec.classList.add('hidden');
+        officerSec.classList.remove('hidden');
+        document.getElementById('officerNameDisplay').textContent = currentUserName;
+        window.loadSheetData();
+      } else {
+        roleBadge.textContent = 'Role: Staff';
+        officerSec.classList.add('hidden');
+        userSec.classList.remove('hidden');
+        document.getElementById('userNameDisplay').textContent = currentUserName;
+        window.loadMyRequests();
+      }
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      const authSec = document.getElementById('authSection');
+      const userSec = document.getElementById('userSection');
+      const officerSec = document.getElementById('officerSection');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const roleBadge = document.getElementById('roleBadge');
+
+      if (user && user.emailVerified) {
+        document.getElementById('verifyNotice').classList.add('hidden');
+        renderAuthenticatedUI(user);
+      } else if (user && !user.emailVerified) {
+        authSec.classList.remove('hidden');
+        userSec.classList.add('hidden');
+        officerSec.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        roleBadge.classList.add('hidden');
+        document.getElementById('verifyNotice').classList.remove('hidden');
+      } else {
+        authSec.classList.remove('hidden');
+        userSec.classList.add('hidden');
+        officerSec.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        roleBadge.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+
+    // Submit Attendance / Leave Request (Name saved, no Email)
+    document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!auth.currentUser || !auth.currentUser.emailVerified) {
+        showAlert('Email Verify ဖြစ်ပြီးမှ တင်နိုင်ပါသည်။', 'error');
+        return;
+      }
+
+      const posSelect = document.getElementById('position').value;
+      const locSelect = document.getElementById('location').value;
+      const status = document.querySelector('input[name="status"]:checked').value;
+
+      const position = posSelect === 'Other' ? document.getElementById('customPosition').value.trim() : posSelect;
+      const location = locSelect === 'Other' ? document.getElementById('customLocation').value.trim() : locSelect;
+
+      let leaveType = '';
+      let leaveReason = '';
+      let approvalStatus = 'Auto Approved';
+
+      if (status === 'Leave') {
+        const ltSelect = document.getElementById('leaveType').value;
+        leaveType = ltSelect === 'Other' ? document.getElementById('customLeaveType').value.trim() : ltSelect;
+        leaveReason = document.getElementById('leaveReason').value.trim();
+        approvalStatus = 'Pending';
+        if (!leaveType) {
+          showAlert('ခွင့်အမျိုးအစား ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
+          return;
+        }
+      }
+
+      if (!position || !location) {
+        showAlert('Position နှင့် Location ကို ပြည့်စုံစွာ ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
+        return;
+      }
+
+      const payload = {
+        action: 'create',
+        requestId: 'REQ-' + Date.now(),
+        name: currentUserName,
+        phone: (document.getElementById('attPhone')?.value || '').trim(),
+        position,
+        location,
+        date: document.getElementById('attDate').value,
+        time: document.getElementById('attTime').value,
+        status,
+        leaveType,
+        leaveReason,
+        approvalStatus
+      };
+
+      const btn = document.getElementById('submitAttBtn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+
+      try {
+        await fetch(GOOGLE_SHEET_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+
+        showAlert(
+          status === 'Leave'
+            ? 'ခွင့်တင်ချက်ကို Security Officer ထံ ပို့ပြီးပါပြီ (Pending)။'
+            : `Attendance (${status}) ကို သိမ်းဆည်းပြီးပါပြီ။`
+        );
+
+        document.getElementById('position').value = '';
+        document.getElementById('location').value = '';
+        document.getElementById('customPosition').value = '';
+        document.getElementById('customLocation').value = '';
+        document.getElementById('customPosition').classList.add('hidden');
+        document.getElementById('customLocation').classList.add('hidden');
+        document.getElementById('attPhone').value = '';
+        document.getElementById('leaveType').value = '';
+        document.getElementById('customLeaveType').value = '';
+        document.getElementById('customLeaveType').classList.add('hidden');
+        document.getElementById('leaveReason').value = '';
+        document.querySelector('input[name="status"][value="In Time"]').checked = true;
+        window.toggleLeaveBox();
+
+        setTimeout(() => window.loadMyRequests(), 1200);
+      } catch (err) {
+        showAlert('Error: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Attendance';
+      }
+    });
+
+    // Security Officer: Load All Records
+    window.loadSheetData = async function() {
+      const tbody = document.getElementById('attendanceTableBody');
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4">Loading data...</td></tr>';
+      try {
+        const res = await fetch(GOOGLE_SHEET_WEBAPP_URL);
+        sheetRecords = await res.json();
+        tbody.innerHTML = '';
+
+        if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
+          return;
+        }
+
+        sheetRecords.forEach(row => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b hover:bg-gray-50';
+
+          const cols = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'ApprovalStatus'];
+          cols.forEach(c => {
+            const td = document.createElement('td');
+            td.className = 'px-3 py-2';
+            if (c === 'ApprovalStatus') {
+              const val = row[c] || '';
+              if (val === 'Pending') td.className += ' text-amber-600 font-bold';
+              else if (val === 'Approved') td.className += ' text-emerald-600 font-bold';
+              else if (val === 'Rejected') td.className += ' text-red-600 font-bold';
+            }
+            td.textContent = row[c] ?? '';
+            tr.appendChild(td);
+          });
+
+          const actionTd = document.createElement('td');
+          actionTd.className = 'px-3 py-2 space-x-1 whitespace-nowrap';
+          if (row.Status === 'Leave' && row.ApprovalStatus === 'Pending') {
+            const approveBtn = document.createElement('button');
+            approveBtn.textContent = 'Approve';
+            approveBtn.className = 'bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700';
+            approveBtn.onclick = () => updateApproval(row.RequestId, 'Approved');
+
+            const rejectBtn = document.createElement('button');
+            rejectBtn.textContent = 'Reject';
+            rejectBtn.className = 'bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700';
+            rejectBtn.onclick = () => updateApproval(row.RequestId, 'Rejected');
+
+            actionTd.appendChild(approveBtn);
+            actionTd.appendChild(rejectBtn);
+          } else {
+            actionTd.textContent = '-';
+          }
+          tr.appendChild(actionTd);
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
+      }
+    };
+
+    // Security Officer: Approve / Reject Leave
+    async function updateApproval(requestId, decision) {
+      if (!requestId) {
+        showAlert('RequestId မရှိသဖြင့် update လုပ်၍မရပါ။', 'error');
+        return;
+      }
+      try {
+        await fetch(GOOGLE_SHEET_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateApproval',
+            requestId,
+            approvalStatus: decision,
+            approvedBy: currentUserName
+          })
+        });
+        showAlert(`ခွင့်တင်ချက်ကို ${decision} အဖြစ် ပြောင်းပြီးပါပြီ။`);
+        setTimeout(() => window.loadSheetData(), 1000);
+      } catch (err) {
+        showAlert('Update error: ' + err.message, 'error');
+      }
+    }
+
+    // Staff: Load Own Leave Status (Filtered by Name)
+    window.loadMyRequests = async function() {
+      const wrap = document.getElementById('myRequestsWrap');
+      const body = document.getElementById('myRequestsBody');
+      wrap.classList.remove('hidden');
+      body.innerHTML = '<tr><td colspan="4" class="text-center py-3">Loading...</td></tr>';
+
+      try {
+        const res = await fetch(GOOGLE_SHEET_WEBAPP_URL);
+        const all = await res.json();
+        const mine = (Array.isArray(all) ? all : []).filter(r => r.Status === 'Leave' && r.Name === currentUserName);
+
+        body.innerHTML = '';
+        if (mine.length === 0) {
+          body.innerHTML = '<tr><td colspan="4" class="text-center py-3">ခွင့်တင်ထားတာ မရှိသေးပါ။</td></tr>';
+          return;
+        }
+
+        mine.forEach(r => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b';
+          ['Date', 'LeaveType', 'LeaveReason', 'ApprovalStatus'].forEach(k => {
+            const td = document.createElement('td');
+            td.className = 'px-3 py-2';
+            td.textContent = r[k] ?? '';
+            tr.appendChild(td);
+          });
+          body.appendChild(tr);
+        });
+      } catch (e) {
+        body.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-red-500">Error loading</td></tr>';
+      }
+    };
+
+    // Export CSV (Name only, no Email)
+    window.exportToCSV = function() {
+      if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
+        showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
+        return;
+      }
+      const headers = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'LeaveReason', 'ApprovalStatus'];
+      const rows = [headers.join(',')];
+      sheetRecords.forEach(r => {
+        rows.push(headers.map(h => `"${(r[h] ?? '').toString().replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `security_attendance_${getLocalDateString()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    };
+  </script>
+
+  <script>
+    window.switchAuthTab = function(tab) {
+      const loginForm = document.getElementById('emailLoginForm');
+      const signupForm = document.getElementById('emailSignupForm');
+      const loginTab = document.getElementById('tab-login');
+      const signupTab = document.getElementById('tab-signup');
+
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        signupForm.classList.add('hidden');
+        loginTab.classList.add('border-b-2', 'border-slate-800', 'text-slate-800');
+        loginTab.classList.remove('text-gray-500');
+        signupTab.classList.remove('border-b-2', 'border-slate-800', 'text-slate-800');
+        signupTab.classList.add('text-gray-500');
+      } else {
+        signupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+        signupTab.classList.add('border-b-2', 'border-slate-800', 'text-slate-800');
+        signupTab.classList.remove('text-gray-500');
+        loginTab.classList.remove('border-b-2', 'border-slate-800', 'text-slate-800');
+        loginTab.classList.add('text-gray-500');
+      }
+    };
+
+    window.toggleCustomInput = function(selectId, inputId) {
+      const select = document.getElementById(selectId);
+      const input = document.getElementById(inputId);
+      if (select.value === 'Other') {
+        input.classList.remove('hidden');
+        input.required = true;
+        input.focus();
+      } else {
+        input.classList.add('hidden');
+        input.required = false;
+        input.value = '';
+      }
+    };
+
+    window.toggleLeaveBox = function() {
+      const status = document.querySelector('input[name="status"]:checked').value;
+      document.getElementById('leaveBox').classList.toggle('hidden', status !== 'Leave');
+    };
+  </script>
+</body>
+</html>
