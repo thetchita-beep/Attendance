@@ -75,30 +75,34 @@
       <form id="attendanceForm" class="space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <!-- Position Selection -->
-          <div>
-            <label class="block text-sm font-medium text-gray-700">Position (ရာထူး)</label>
-            <select id="position" required class="w-full mt-1 p-2 border rounded-md bg-white">
-              <option value="">-- ရွေးချယ်ပါ --</option>
-              <option value="Security Officer">Security Officer</option>
-              <option value="Supervisor">Supervisor</option>
-              <option value="Assistant Security Supervisor">Assistant Security Supervisor</option>
-              <option value="Security">Security</option>
-            </select>
-          </div>
+<div>
+  <label class="block text-sm font-medium text-gray-700">Position (ရာထူး)</label>
+  <select id="position" required onchange="toggleCustomInput('position', 'customPosition')" class="w-full mt-1 p-2 border rounded-md bg-white">
+    <option value="">-- ရွေးချယ်ပါ --</option>
+    <option value="Security Officer">Security Officer</option>
+    <option value="Supervisor">Supervisor</option>
+    <option value="Assistant Security Supervisor">Assistant Security Supervisor</option>
+    <option value="Security">Security</option>
+    <option value="Other">Other (အခြား - ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+  </select>
+  <input type="text" id="customPosition" placeholder="ရာထူးအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
+</div>
 
-          <!-- Location Selection -->
-          <div>
-            <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
-            <select id="location" required class="w-full mt-1 p-2 border rounded-md bg-white">
-              <option value="">-- ရွေးချယ်ပါ --</option>
-              <option value="Sector-1A">Sector-1A</option>
-              <option value="Sector-2">Sector-2</option>
-              <option value="Sector-3">Sector-3</option>
-              <option value="CCTV">CCTV</option>
-              <option value="TM">TM</option>
-              <option value="Gym">Gym</option>
-            </select>
-          </div>
+<!-- Location Selection -->
+<div>
+  <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
+  <select id="location" required onchange="toggleCustomInput('location', 'customLocation')" class="w-full mt-1 p-2 border rounded-md bg-white">
+    <option value="">-- ရွေးချယ်ပါ --</option>
+    <option value="Sector-1A">Sector-1A</option>
+    <option value="Sector-2">Sector-2</option>
+    <option value="Sector-3">Sector-3</option>
+    <option value="CCTV">CCTV</option>
+    <option value="TM">TM</option>
+    <option value="Gym">Gym</option>
+    <option value="Other">Other (အခြား - ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+  </select>
+  <input type="text" id="customLocation" placeholder="နေရာအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
+</div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -405,6 +409,20 @@
       }
     });
   };
+    window.toggleCustomInput = function(selectId, inputId) {
+  const select = document.getElementById(selectId);
+  const input = document.getElementById(inputId);
+  if (select.value === 'Other') {
+    input.classList.remove('hidden');
+    input.required = true;
+    input.focus();
+  } else {
+    input.classList.add('hidden');
+    input.required = false;
+    input.value = '';
+  }
+};
 </script>
+  
 </body>
 </html>
