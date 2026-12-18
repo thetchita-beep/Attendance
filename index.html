@@ -21,18 +21,8 @@
     <!-- Alert -->
     <div id="alertBox" class="hidden m-4 p-3 rounded text-sm font-medium"></div>
 
-    <!-- 1. EMAIL AUTH + VERIFICATION SECTION -->
+    <!-- 1. EMAIL AUTH SECTION (NO EMAIL VERIFICATION) -->
     <div id="authSection" class="p-6 max-w-md mx-auto">
-      <!-- Verification Notice -->
-      <div id="verifyNotice" class="hidden mb-5 p-3 bg-amber-50 border border-amber-300 rounded text-sm text-amber-900 space-y-2">
-        <p class="font-semibold">Email Verification လိုအပ်နေပါသည်။</p>
-        <p class="text-xs">သင့် Email Inbox (သို့မဟုတ် Spam) ထဲက verification link ကို နှိပ်ပြီးမှ Login ဝင်နိုင်ပါမည်။</p>
-        <div class="flex gap-2">
-          <button type="button" id="resendVerifyBtn" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded text-xs">Resend Email</button>
-          <button type="button" id="checkVerifiedBtn" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded text-xs">I have verified</button>
-        </div>
-      </div>
-
       <!-- Tabs -->
       <div class="flex border-b mb-5">
         <button type="button" id="tab-login" class="flex-1 py-2 font-semibold border-b-2 border-slate-800 text-slate-800 cursor-pointer">Login</button>
@@ -69,7 +59,7 @@
           <input type="password" id="signupPassword" minlength="6" required class="w-full mt-1 p-2 border rounded-md" placeholder="••••••••">
         </div>
         <button type="submit" id="signupBtn" class="w-full bg-blue-600 text-white py-2.5 rounded-md font-semibold hover:bg-blue-700">
-          Sign Up & Send Verification
+          Create Account & Login
         </button>
       </form>
     </div>
@@ -230,7 +220,7 @@
     </div>
   </div>
 
-  <!-- Tab & UI Helper Script (Independent from Firebase) -->
+  <!-- Tab & UI Helper Script -->
   <script>
     (function() {
       function switchAuthTab(tab) {
@@ -283,7 +273,6 @@
       getAuth,
       createUserWithEmailAndPassword,
       signInWithEmailAndPassword,
-      sendEmailVerification,
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -334,7 +323,7 @@
       return SECURITY_OFFICER_EMAILS.map(e => e.toLowerCase().trim()).includes((email || '').toLowerCase().trim());
     }
 
-    // Sign Up + Send Email Verification
+    // Sign Up (No email verification required)
     document.getElementById('emailSignupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('signupName').value.trim();
@@ -353,18 +342,16 @@
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         localStorage.setItem(`att_name_${cred.user.uid}`, name);
-        await sendEmailVerification(cred.user);
-        document.getElementById('verifyNotice').classList.remove('hidden');
-        showAlert('အကောင့်ဖွင့်ပြီးပါပြီ။ Email ထဲက Verification link ကို နှိပ်ပြီးမှ Login ပြန်ဝင်ပါ။');
+        showAlert('အကောင့်ဖွင့်ပြီး Login ဝင်ပြီးပါပြီ။');
       } catch (err) {
         showAlert('Sign Up Error: ' + err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Sign Up & Send Verification';
+        btn.textContent = 'Create Account & Login';
       }
     });
 
-    // Login
+    // Login (No emailVerified check)
     document.getElementById('emailLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('loginEmail').value.trim();
@@ -375,49 +362,13 @@
       btn.textContent = 'Logging in...';
 
       try {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
-        await cred.user.reload();
-
-        if (!cred.user.emailVerified) {
-          document.getElementById('verifyNotice').classList.remove('hidden');
-          showAlert('Email ကို Verify မလုပ်ရသေးပါ။ Inbox / Spam ကို စစ်ဆေးပါ။', 'error');
-          return;
-        }
+        await signInWithEmailAndPassword(auth, email, password);
         showAlert('Login အောင်မြင်ပါသည်။');
       } catch (err) {
         showAlert('Login Error: ' + err.message, 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Login';
-      }
-    });
-
-    // Resend Verification Email
-    document.getElementById('resendVerifyBtn').addEventListener('click', async () => {
-      const user = auth.currentUser;
-      if (!user) {
-        showAlert('အရင် Login ဝင်ပြီးမှ Resend နှိပ်ပါ။', 'error');
-        return;
-      }
-      try {
-        await sendEmailVerification(user);
-        showAlert('Verification Email ပြန်ပို့ပြီးပါပြီ။');
-      } catch (err) {
-        showAlert('Resend Error: ' + err.message, 'error');
-      }
-    });
-
-    // Check Verified Status Again
-    document.getElementById('checkVerifiedBtn').addEventListener('click', async () => {
-      const user = auth.currentUser;
-      if (!user) return;
-      await user.reload();
-      if (user.emailVerified) {
-        document.getElementById('verifyNotice').classList.add('hidden');
-        showAlert('Email Verify ဖြစ်ပြီးပါပြီ။');
-        renderAuthenticatedUI(user);
-      } else {
-        showAlert('မပြီးသေးပါ။ Email ထဲက link ကို နှိပ်ပြီးမှ ထပ်စစ်ပါ။', 'error');
       }
     });
 
@@ -455,16 +406,8 @@
       const logoutBtn = document.getElementById('logoutBtn');
       const roleBadge = document.getElementById('roleBadge');
 
-      if (user && user.emailVerified) {
-        document.getElementById('verifyNotice').classList.add('hidden');
+      if (user) {
         renderAuthenticatedUI(user);
-      } else if (user && !user.emailVerified) {
-        authSec.classList.remove('hidden');
-        userSec.classList.add('hidden');
-        officerSec.classList.add('hidden');
-        logoutBtn.classList.remove('hidden');
-        roleBadge.classList.add('hidden');
-        document.getElementById('verifyNotice').classList.remove('hidden');
       } else {
         authSec.classList.remove('hidden');
         userSec.classList.add('hidden');
@@ -479,8 +422,8 @@
     // Submit Attendance / Leave Request (Name saved, no Email)
     document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!auth.currentUser || !auth.currentUser.emailVerified) {
-        showAlert('Email Verify ဖြစ်ပြီးမှ တင်နိုင်ပါသည်။', 'error');
+      if (!auth.currentUser) {
+        showAlert('အရင် Login ဝင်ပါ။', 'error');
         return;
       }
 
