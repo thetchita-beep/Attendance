@@ -8,7 +8,7 @@
 </head>
 <body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
 
-  <div class="w-full max-w-4xl bg-white rounded-xl shadow-lg overflow-hidden">
+  <div class="w-full max-w-5xl bg-white rounded-xl shadow-lg overflow-hidden">
     <!-- Header -->
     <div class="bg-slate-800 text-white p-5 flex justify-between items-center">
       <div>
@@ -21,15 +21,13 @@
     <!-- Alert -->
     <div id="alertBox" class="hidden m-4 p-3 rounded text-sm font-medium"></div>
 
-    <!-- 1. EMAIL AUTH SECTION (NO EMAIL VERIFICATION) -->
+    <!-- 1. EMAIL AUTH SECTION -->
     <div id="authSection" class="p-6 max-w-md mx-auto">
-      <!-- Tabs -->
       <div class="flex border-b mb-5">
         <button type="button" id="tab-login" class="flex-1 py-2 font-semibold border-b-2 border-slate-800 text-slate-800 cursor-pointer">Login</button>
         <button type="button" id="tab-signup" class="flex-1 py-2 font-semibold text-gray-500 cursor-pointer">Sign Up</button>
       </div>
 
-      <!-- Login Form -->
       <form id="emailLoginForm" class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700">Email</label>
@@ -44,7 +42,6 @@
         </button>
       </form>
 
-      <!-- Sign Up Form -->
       <form id="emailSignupForm" class="hidden space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700">Name (Google Sheet တွင် မှတ်မည့်အမည်)</label>
@@ -70,14 +67,16 @@
         <p class="text-sm text-gray-600">
           Logged in as: <span id="userNameDisplay" class="font-bold text-slate-800"></span>
         </p>
-        <button type="button" onclick="loadMyRequests()" class="text-sm bg-slate-200 hover:bg-slate-300 px-3 py-1 rounded">
-          My Leave Status
-        </button>
+        <div class="flex items-center gap-2">
+          <span id="leaveNotifyBadge" class="hidden text-xs px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-800"></span>
+          <button type="button" onclick="loadMyRequests(true)" class="text-sm bg-slate-200 hover:bg-slate-300 px-3 py-1 rounded">
+            My Leave Status
+          </button>
+        </div>
       </div>
 
       <form id="attendanceForm" class="space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Position -->
           <div>
             <label class="block text-sm font-medium text-gray-700">Position (ရာထူး)</label>
             <select id="position" required onchange="toggleCustomInput('position', 'customPosition')" class="w-full mt-1 p-2 border rounded-md bg-white">
@@ -91,7 +90,6 @@
             <input type="text" id="customPosition" placeholder="ရာထူးအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
           </div>
 
-          <!-- Location -->
           <div>
             <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
             <select id="location" required onchange="toggleCustomInput('location', 'customLocation')" class="w-full mt-1 p-2 border rounded-md bg-white">
@@ -123,7 +121,6 @@
           </div>
         </div>
 
-        <!-- Status -->
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">Attendance Type</label>
           <div class="grid grid-cols-3 gap-3">
@@ -139,7 +136,6 @@
           </div>
         </div>
 
-        <!-- Leave Request Box -->
         <div id="leaveBox" class="hidden p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
           <p class="text-sm font-semibold text-amber-900">ခွင့်တင်ရန် (Security Officer ထံ Request ပို့မည်)</p>
           <div>
@@ -166,8 +162,8 @@
       </form>
 
       <!-- User's own leave status table -->
-      <div id="myRequestsWrap" class="hidden mt-6">
-        <h3 class="text-sm font-bold text-slate-700 mb-2">My Leave Requests</h3>
+      <div id="myRequestsWrap" class="mt-6">
+        <h3 class="text-sm font-bold text-slate-700 mb-2">My Leave Requests (Officer ဆုံးဖြတ်ချက်)</h3>
         <div class="overflow-x-auto border rounded-lg">
           <table class="w-full text-xs text-left text-gray-600">
             <thead class="bg-slate-100 text-gray-800 uppercase">
@@ -175,10 +171,13 @@
                 <th class="px-3 py-2">Date</th>
                 <th class="px-3 py-2">Leave Type</th>
                 <th class="px-3 py-2">Reason</th>
-                <th class="px-3 py-2">Approval</th>
+                <th class="px-3 py-2">အခြေအနေ</th>
+                <th class="px-3 py-2">စစ်ဆေးသူ</th>
               </tr>
             </thead>
-            <tbody id="myRequestsBody"></tbody>
+            <tbody id="myRequestsBody">
+              <tr><td colspan="5" class="text-center py-3">Loading...</td></tr>
+            </tbody>
           </table>
         </div>
       </div>
@@ -191,7 +190,10 @@
           <h2 class="text-lg font-bold text-slate-800">Security Officer Dashboard</h2>
           <p class="text-xs text-gray-500">Logged in as: <span id="officerNameDisplay" class="font-semibold"></span></p>
         </div>
-        <div class="space-x-2">
+        <div class="flex flex-wrap gap-2">
+          <label class="flex items-center text-xs bg-amber-50 border border-amber-300 px-2.5 py-1.5 rounded cursor-pointer">
+            <input type="checkbox" id="pendingOnlyFilter" onchange="renderOfficerTable()" class="mr-1.5"> Pending ခွင့်များသာပြရန်
+          </label>
           <button onclick="loadSheetData()" class="bg-blue-600 text-white text-sm px-3 py-1.5 rounded hover:bg-blue-700">Refresh</button>
           <button onclick="exportToCSV()" class="bg-emerald-600 text-white text-sm px-3 py-1.5 rounded hover:bg-emerald-700">Export CSV</button>
         </div>
@@ -220,7 +222,6 @@
     </div>
   </div>
 
-  <!-- Tab & UI Helper Script -->
   <script>
     (function() {
       function switchAuthTab(tab) {
@@ -287,11 +288,7 @@
       measurementId: "G-ZSYB0KTK7W"
     };
 
-    // Security Officer Email (Approve / Reject လုပ်နိုင်မည့် အကောင့်)
-    const SECURITY_OFFICER_EMAILS = [
-      "inbin.hz2024@gmail.com"
-    ];
-
+    const SECURITY_OFFICER_EMAILS = ["inbin.hz2024@gmail.com"];
     const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwJnS6rCyZVB5TKOsp8lWrgdOUHRLXeGiOw64gk07Tb9pzMrOJpCHs3xGk609gB1K6nug/exec";
 
     const app = initializeApp(firebaseConfig);
@@ -299,6 +296,8 @@
 
     let sheetRecords = [];
     let currentUserName = "";
+    let pollTimer = null;
+    let lastKnownDecisions = {};
 
     function getLocalDateString(date = new Date()) {
       const y = date.getFullYear();
@@ -316,29 +315,37 @@
       box.textContent = message;
       box.className = `m-4 p-3 rounded text-sm font-medium ${type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
       box.classList.remove('hidden');
-      setTimeout(() => box.classList.add('hidden'), 4500);
+      setTimeout(() => box.classList.add('hidden'), 5000);
     }
 
     function isSecurityOfficer(email) {
       return SECURITY_OFFICER_EMAILS.map(e => e.toLowerCase().trim()).includes((email || '').toLowerCase().trim());
     }
 
-    // Sign Up (No email verification required)
+    function formatDecisionLabel(status) {
+      if (status === 'Approved') return 'ခွင့်ပြုသည်';
+      if (status === 'Rejected') return 'ခွင့်မပြုဘူး';
+      if (status === 'Pending') return 'စောင့်ဆိုင်းဆဲ (Pending)';
+      return status || '-';
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
     document.getElementById('emailSignupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('signupName').value.trim();
       const email = document.getElementById('signupEmail').value.trim();
       const password = document.getElementById('signupPassword').value;
-
-      if (!name) {
-        showAlert('အမည် ထည့်ပါ။', 'error');
-        return;
-      }
+      if (!name) return showAlert('အမည် ထည့်ပါ။', 'error');
 
       const btn = document.getElementById('signupBtn');
       btn.disabled = true;
       btn.textContent = 'Creating...';
-
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         localStorage.setItem(`att_name_${cred.user.uid}`, name);
@@ -351,7 +358,6 @@
       }
     });
 
-    // Login (No emailVerified check)
     document.getElementById('emailLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('loginEmail').value.trim();
@@ -360,7 +366,6 @@
       const btn = document.getElementById('loginBtn');
       btn.disabled = true;
       btn.textContent = 'Logging in...';
-
       try {
         await signInWithEmailAndPassword(auth, email, password);
         showAlert('Login အောင်မြင်ပါသည်။');
@@ -373,6 +378,9 @@
     });
 
     function renderAuthenticatedUI(user) {
+      stopPolling();
+      lastKnownDecisions = {};
+
       const authSec = document.getElementById('authSection');
       const userSec = document.getElementById('userSection');
       const officerSec = document.getElementById('officerSection');
@@ -390,12 +398,14 @@
         officerSec.classList.remove('hidden');
         document.getElementById('officerNameDisplay').textContent = currentUserName;
         window.loadSheetData();
+        pollTimer = setInterval(() => window.loadSheetData(), 30000);
       } else {
         roleBadge.textContent = 'Role: Staff';
         officerSec.classList.add('hidden');
         userSec.classList.remove('hidden');
         document.getElementById('userNameDisplay').textContent = currentUserName;
-        window.loadMyRequests();
+        window.loadMyRequests(false);
+        pollTimer = setInterval(() => window.loadMyRequests(false), 30000);
       }
     }
 
@@ -409,6 +419,7 @@
       if (user) {
         renderAuthenticatedUI(user);
       } else {
+        stopPolling();
         authSec.classList.remove('hidden');
         userSec.classList.add('hidden');
         officerSec.classList.add('hidden');
@@ -417,15 +428,14 @@
       }
     });
 
-    document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      stopPolling();
+      signOut(auth);
+    });
 
-    // Submit Attendance / Leave Request (Name saved, no Email)
     document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!auth.currentUser) {
-        showAlert('အရင် Login ဝင်ပါ။', 'error');
-        return;
-      }
+      if (!auth.currentUser) return showAlert('အရင် Login ဝင်ပါ။', 'error');
 
       const posSelect = document.getElementById('position').value;
       const locSelect = document.getElementById('location').value;
@@ -443,16 +453,10 @@
         leaveType = ltSelect === 'Other' ? document.getElementById('customLeaveType').value.trim() : ltSelect;
         leaveReason = document.getElementById('leaveReason').value.trim();
         approvalStatus = 'Pending';
-        if (!leaveType) {
-          showAlert('ခွင့်အမျိုးအစား ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
-          return;
-        }
+        if (!leaveType) return showAlert('ခွင့်အမျိုးအစား ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
       }
 
-      if (!position || !location) {
-        showAlert('Position နှင့် Location ကို ပြည့်စုံစွာ ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
-        return;
-      }
+      if (!position || !location) return showAlert('Position နှင့် Location ကို ပြည့်စုံစွာ ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
 
       const payload = {
         action: 'create',
@@ -483,7 +487,7 @@
 
         showAlert(
           status === 'Leave'
-            ? 'ခွင့်တင်ချက်ကို Security Officer ထံ ပို့ပြီးပါပြီ (Pending)။'
+            ? 'ခွင့်တင်ချက်ကို Security Officer ထံ ပို့ပြီးပါပြီ (စောင့်ဆိုင်းဆဲ)။'
             : `Attendance (${status}) ကို သိမ်းဆည်းပြီးပါပြီ။`
         );
 
@@ -501,7 +505,7 @@
         document.querySelector('input[name="status"][value="In Time"]').checked = true;
         window.toggleLeaveBox();
 
-        setTimeout(() => window.loadMyRequests(), 1200);
+        setTimeout(() => window.loadMyRequests(false), 1200);
       } catch (err) {
         showAlert('Error: ' + err.message, 'error');
       } finally {
@@ -510,70 +514,77 @@
       }
     });
 
-    // Security Officer: Load All Records
     window.loadSheetData = async function() {
       const tbody = document.getElementById('attendanceTableBody');
-      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4">Loading data...</td></tr>';
       try {
-        const res = await fetch(GOOGLE_SHEET_WEBAPP_URL);
+        const res = await fetch(`${GOOGLE_SHEET_WEBAPP_URL}?t=${Date.now()}`);
         sheetRecords = await res.json();
-        tbody.innerHTML = '';
-
-        if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
-          return;
-        }
-
-        sheetRecords.forEach(row => {
-          const tr = document.createElement('tr');
-          tr.className = 'border-b hover:bg-gray-50';
-
-          const cols = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'ApprovalStatus'];
-          cols.forEach(c => {
-            const td = document.createElement('td');
-            td.className = 'px-3 py-2';
-            if (c === 'ApprovalStatus') {
-              const val = row[c] || '';
-              if (val === 'Pending') td.className += ' text-amber-600 font-bold';
-              else if (val === 'Approved') td.className += ' text-emerald-600 font-bold';
-              else if (val === 'Rejected') td.className += ' text-red-600 font-bold';
-            }
-            td.textContent = row[c] ?? '';
-            tr.appendChild(td);
-          });
-
-          const actionTd = document.createElement('td');
-          actionTd.className = 'px-3 py-2 space-x-1 whitespace-nowrap';
-          if (row.Status === 'Leave' && row.ApprovalStatus === 'Pending') {
-            const approveBtn = document.createElement('button');
-            approveBtn.textContent = 'Approve';
-            approveBtn.className = 'bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700';
-            approveBtn.onclick = () => updateApproval(row.RequestId, 'Approved');
-
-            const rejectBtn = document.createElement('button');
-            rejectBtn.textContent = 'Reject';
-            rejectBtn.className = 'bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700';
-            rejectBtn.onclick = () => updateApproval(row.RequestId, 'Rejected');
-
-            actionTd.appendChild(approveBtn);
-            actionTd.appendChild(rejectBtn);
-          } else {
-            actionTd.textContent = '-';
-          }
-          tr.appendChild(actionTd);
-          tbody.appendChild(tr);
-        });
+        window.renderOfficerTable();
       } catch (err) {
         tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
       }
     };
 
-    // Security Officer: Approve / Reject Leave
-    async function updateApproval(requestId, decision) {
-      if (!requestId) {
-        showAlert('RequestId မရှိသဖြင့် update လုပ်၍မရပါ။', 'error');
+    window.renderOfficerTable = function() {
+      const tbody = document.getElementById('attendanceTableBody');
+      const pendingOnly = document.getElementById('pendingOnlyFilter')?.checked;
+      tbody.innerHTML = '';
+
+      const rows = (Array.isArray(sheetRecords) ? sheetRecords : []).filter(r => {
+        if (!pendingOnly) return true;
+        return r.Status === 'Leave' && r.ApprovalStatus === 'Pending';
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
         return;
       }
+
+      rows.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b hover:bg-gray-50';
+
+        const cols = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'ApprovalStatus'];
+        cols.forEach(c => {
+          const td = document.createElement('td');
+          td.className = 'px-3 py-2';
+          if (c === 'ApprovalStatus') {
+            const val = row[c] || '';
+            if (val === 'Pending') td.className += ' text-amber-600 font-bold';
+            else if (val === 'Approved') td.className += ' text-emerald-600 font-bold';
+            else if (val === 'Rejected') td.className += ' text-red-600 font-bold';
+            td.textContent = formatDecisionLabel(val);
+          } else {
+            td.textContent = row[c] ?? '';
+          }
+          tr.appendChild(td);
+        });
+
+        const actionTd = document.createElement('td');
+        actionTd.className = 'px-3 py-2 space-x-1 whitespace-nowrap';
+        if (row.Status === 'Leave' && row.ApprovalStatus === 'Pending') {
+          const approveBtn = document.createElement('button');
+          approveBtn.textContent = 'ခွင့်ပြုသည်';
+          approveBtn.className = 'bg-emerald-600 text-white px-2.5 py-1 rounded hover:bg-emerald-700';
+          approveBtn.onclick = () => updateApproval(row.RequestId, 'Approved');
+
+          const rejectBtn = document.createElement('button');
+          rejectBtn.textContent = 'ခွင့်မပြုဘူး';
+          rejectBtn.className = 'bg-red-600 text-white px-2.5 py-1 rounded hover:bg-red-700';
+          rejectBtn.onclick = () => updateApproval(row.RequestId, 'Rejected');
+
+          actionTd.appendChild(approveBtn);
+          actionTd.appendChild(rejectBtn);
+        } else {
+          actionTd.textContent = '-';
+        }
+        tr.appendChild(actionTd);
+        tbody.appendChild(tr);
+      });
+    };
+
+    async function updateApproval(requestId, decision) {
+      if (!requestId) return showAlert('RequestId မရှိသဖြင့် update လုပ်၍မရပါ။', 'error');
       try {
         await fetch(GOOGLE_SHEET_WEBAPP_URL, {
           method: 'POST',
@@ -586,54 +597,89 @@
             approvedBy: currentUserName
           })
         });
-        showAlert(`ခွင့်တင်ချက်ကို ${decision} အဖြစ် ပြောင်းပြီးပါပြီ။`);
-        setTimeout(() => window.loadSheetData(), 1000);
+        showAlert(`ခွင့်တင်ချက်ကို "${formatDecisionLabel(decision)}" အဖြစ် သတ်မှတ်ပြီးပါပြီ။`);
+        setTimeout(() => window.loadSheetData(), 1200);
       } catch (err) {
         showAlert('Update error: ' + err.message, 'error');
       }
     }
 
-    // Staff: Load Own Leave Status (Filtered by Name)
-    window.loadMyRequests = async function() {
-      const wrap = document.getElementById('myRequestsWrap');
+    // Staff: Load Own Leave Status + Notify on Officer Decision
+    window.loadMyRequests = async function(showToast = false) {
       const body = document.getElementById('myRequestsBody');
-      wrap.classList.remove('hidden');
-      body.innerHTML = '<tr><td colspan="4" class="text-center py-3">Loading...</td></tr>';
+      const badge = document.getElementById('leaveNotifyBadge');
 
       try {
-        const res = await fetch(GOOGLE_SHEET_WEBAPP_URL);
+        const res = await fetch(`${GOOGLE_SHEET_WEBAPP_URL}?t=${Date.now()}`);
         const all = await res.json();
-        const mine = (Array.isArray(all) ? all : []).filter(r => r.Status === 'Leave' && r.Name === currentUserName);
+        const mine = (Array.isArray(all) ? all : []).filter(
+          r => r.Status === 'Leave' && String(r.Name || '').trim() === currentUserName.trim()
+        );
+
+        let newlyDecided = [];
+        mine.forEach(r => {
+          const key = r.RequestId || `${r.Date}-${r.Time}-${r.LeaveType}`;
+          const prev = lastKnownDecisions[key];
+          const curr = r.ApprovalStatus;
+          if (prev === 'Pending' && (curr === 'Approved' || curr === 'Rejected')) {
+            newlyDecided.push({ date: r.Date, decision: formatDecisionLabel(curr) });
+          }
+          lastKnownDecisions[key] = curr;
+        });
+
+        const approvedCount = mine.filter(r => r.ApprovalStatus === 'Approved').length;
+        const rejectedCount = mine.filter(r => r.ApprovalStatus === 'Rejected').length;
+        const pendingCount = mine.filter(r => r.ApprovalStatus === 'Pending').length;
+
+        if (mine.length > 0) {
+          badge.classList.remove('hidden');
+          badge.textContent = `ခွင့်ပြု: ${approvedCount} | ခွင့်မပြု: ${rejectedCount} | စောင့်ဆိုင်းဆဲ: ${pendingCount}`;
+        } else {
+          badge.classList.add('hidden');
+        }
+
+        if (newlyDecided.length > 0) {
+          const latest = newlyDecided[newlyDecided.length - 1];
+          showAlert(`Officer က ${latest.date} ခွင့်တင်ချက်ကို "${latest.decision}" ဟု ဆုံးဖြတ်လိုက်ပါပြီ။`);
+        } else if (showToast) {
+          showAlert('My Leave Status ကို နောက်ဆုံးအခြေအနေအတိုင်း Update လုပ်ပြီးပါပြီ။');
+        }
 
         body.innerHTML = '';
         if (mine.length === 0) {
-          body.innerHTML = '<tr><td colspan="4" class="text-center py-3">ခွင့်တင်ထားတာ မရှိသေးပါ။</td></tr>';
+          body.innerHTML = '<tr><td colspan="5" class="text-center py-3">ခွင့်တင်ထားတာ မရှိသေးပါ။</td></tr>';
           return;
         }
 
         mine.forEach(r => {
           const tr = document.createElement('tr');
           tr.className = 'border-b';
-          ['Date', 'LeaveType', 'LeaveReason', 'ApprovalStatus'].forEach(k => {
-            const td = document.createElement('td');
-            td.className = 'px-3 py-2';
-            td.textContent = r[k] ?? '';
-            tr.appendChild(td);
-          });
+
+          const statusVal = r.ApprovalStatus || '';
+          const statusClass =
+            statusVal === 'Approved' ? 'text-emerald-700 font-bold' :
+            statusVal === 'Rejected' ? 'text-red-700 font-bold' :
+            'text-amber-700 font-bold';
+
+          tr.innerHTML = `
+            <td class="px-3 py-2">${r.Date ?? ''}</td>
+            <td class="px-3 py-2">${r.LeaveType ?? ''}</td>
+            <td class="px-3 py-2">${r.LeaveReason ?? ''}</td>
+            <td class="px-3 py-2 ${statusClass}">${formatDecisionLabel(statusVal)}</td>
+            <td class="px-3 py-2">${r.ApprovedBy || '-'}</td>
+          `;
           body.appendChild(tr);
         });
       } catch (e) {
-        body.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-red-500">Error loading</td></tr>';
+        body.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-red-500">Error loading</td></tr>';
       }
     };
 
-    // Export CSV (Name only, no Email)
     window.exportToCSV = function() {
       if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
-        showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
-        return;
+        return showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
       }
-      const headers = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'LeaveReason', 'ApprovalStatus'];
+      const headers = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'LeaveReason', 'ApprovalStatus', 'ApprovedBy'];
       const rows = [headers.join(',')];
       sheetRecords.forEach(r => {
         rows.push(headers.map(h => `"${(r[h] ?? '').toString().replace(/"/g, '""')}"`).join(','));
