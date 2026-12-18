@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Security Attendance System</title>
+  <!-- Tailwind CSS for clean modern UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+
+  <div class="w-full max-w-2xl bg-white rounded-xl shadow-lg overflow-hidden">
+    <!-- Header -->
+    <div class="bg-slate-800 text-white p-5 flex justify-between items-center">
+      <h1 class="text-xl font-bold">🛡️ Security Attendance System</h1>
+      <button id="logoutBtn" class="hidden bg-red-500 hover:bg-red-600 text-sm px-3 py-1.5 rounded">Logout</button>
+    </div>
+
+    <!-- Notification Alert -->
+    <div id="alertBox" class="hidden m-4 p-3 rounded text-sm font-medium"></div>
+
+    <!-- 1. AUTH SECTION (User Login / Sign Up / Admin Login) -->
+    <div id="authSection" class="p-6">
+      <!-- Tabs -->
+      <div class="flex border-b mb-6">
+        <button onclick="switchTab('userLogin')" id="tab-userLogin" class="flex-1 py-2 font-semibold border-b-2 border-slate-800 text-slate-800">User Login</button>
+        <button onclick="switchTab('userSignup')" id="tab-userSignup" class="flex-1 py-2 font-semibold text-gray-500">User Sign Up</button>
+        <button onclick="switchTab('adminLogin')" id="tab-adminLogin" class="flex-1 py-2 font-semibold text-gray-500">Admin Login</button>
+      </div>
+
+      <!-- User Login Form -->
+      <form id="userLoginForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Email</label>
+          <input type="email" id="loginEmail" required class="w-full mt-1 p-2 border rounded-md" placeholder="security@example.com">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Password</label>
+          <input type="password" id="loginPassword" required class="w-full mt-1 p-2 border rounded-md" placeholder="••••••••">
+        </div>
+        <button type="submit" class="w-full bg-slate-800 text-white py-2 rounded-md hover:bg-slate-700">Login</button>
+      </form>
+
+      <!-- User Sign Up Form -->
+      <form id="userSignupForm" class="hidden space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Email</label>
+          <input type="email" id="signupEmail" required class="w-full mt-1 p-2 border rounded-md" placeholder="newuser@example.com">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Password (အနည်းဆုံး ၆ လုံး)</label>
+          <input type="password" id="signupPassword" minlength="6" required class="w-full mt-1 p-2 border rounded-md" placeholder="••••••••">
+        </div>
+        <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700">Sign Up</button>
+      </form>
+
+      <!-- Admin Login Form -->
+      <form id="adminLoginForm" class="hidden space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Admin Email</label>
+          <input type="email" id="adminEmail" required class="w-full mt-1 p-2 border rounded-md" placeholder="admin@security.com">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700">Admin Password</label>
+          <input type="password" id="adminPassword" required class="w-full mt-1 p-2 border rounded-md" placeholder="••••••••">
+        </div>
+        <button type="submit" class="w-full bg-emerald-600 text-white py-2 rounded-md hover:bg-emerald-700">Admin Login</button>
+      </form>
+    </div>
+
+    <!-- 2. USER ATTENDANCE SECTION -->
+    <div id="userSection" class="hidden p-6">
+      <p class="text-sm text-gray-600 mb-4">Logged in as: <span id="userEmailDisplay" class="font-bold text-slate-800"></span></p>
+      
+      <form id="attendanceForm" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Position Selection -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Position (ရာထူး)</label>
+            <select id="position" required class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Security Guard">Security Guard</option>
+              <option value="Supervisor">Supervisor</option>
+              <option value="Site Officer">Site Officer</option>
+              <option value="Patrol Unit">Patrol Unit</option>
+            </select>
+          </div>
+
+          <!-- Location Selection -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
+            <select id="location" required class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Main Gate">Main Gate</option>
+              <option value="North Wing">North Wing</option>
+              <option value="Parking Lot">Parking Lot</option>
+              <option value="Head Office">Head Office</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Date Selection -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Date (ရက်စွဲ)</label>
+            <input type="date" id="attDate" required class="w-full mt-1 p-2 border rounded-md">
+          </div>
+
+          <!-- Time Selection -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Time (အချိန်)</label>
+            <input type="time" id="attTime" required class="w-full mt-1 p-2 border rounded-md">
+          </div>
+        </div>
+
+        <!-- Status Selection (In Time / Out Time / Leave) -->
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Attendance Type</label>
+          <div class="grid grid-cols-3 gap-3">
+            <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-green-50 has-[:checked]:bg-green-100 has-[:checked]:border-green-600">
+              <input type="radio" name="status" value="In Time" checked class="mr-2"> In Time
+            </label>
+            <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-orange-50 has-[:checked]:bg-orange-100 has-[:checked]:border-orange-600">
+              <input type="radio" name="status" value="Out Time" class="mr-2"> Out Time
+            </label>
+            <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-red-50 has-[:checked]:bg-red-100 has-[:checked]:border-red-600">
+              <input type="radio" name="status" value="Leave" class="mr-2"> Leave
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" id="submitAttBtn" class="w-full bg-slate-800 text-white py-2.5 rounded-md font-semibold hover:bg-slate-700">
+          Submit Attendance (Google Sheet သို့ပို့မည်)
+        </button>
+      </form>
+    </div>
+
+    <!-- 3. ADMIN DASHBOARD SECTION -->
+    <div id="adminSection" class="hidden p-6">
+      <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+        <h2 class="text-lg font-bold text-slate-800">Admin Dashboard - Attendance Logs</h2>
+        <div class="space-x-2">
+          <button onclick="loadSheetData()" class="bg-blue-600 text-white text-sm px-3 py-1.5 rounded hover:bg-blue-700">Refresh</button>
+          <button onclick="exportToCSV()" class="bg-emerald-600 text-white text-sm px-3 py-1.5 rounded hover:bg-emerald-700">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="w-full text-sm text-left text-gray-600">
+          <thead class="bg-slate-200 text-gray-800 uppercase text-xs">
+            <tr>
+              <th class="px-3 py-2">Email</th>
+              <th class="px-3 py-2">Position</th>
+              <th class="px-3 py-2">Location</th>
+              <th class="px-3 py-2">Date</th>
+              <th class="px-3 py-2">Time</th>
+              <th class="px-3 py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody id="attendanceTableBody">
+            <tr><td colspan="6" class="text-center py-4">Loading data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK v10 (Modular) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { 
+      getAuth, 
+      signInWithEmailAndPassword, 
+      createUserWithEmailAndPassword, 
+      signOut, 
+      onAuthStateChanged 
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    // ========================================================
+    // TODO: 1. မိမိ၏ Firebase Config ကို ဤနေရာတွင် အစားထိုးပါ
+    // ========================================================
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    // ========================================================
+    // TODO: 2. Admin Email နှင့် Google Sheet Web App URL ထည့်ပါ
+    // ========================================================
+    const ADMIN_EMAIL = "admin@security.com"; 
+    const GOOGLE_SHEET_WEBAPP_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL";
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    let sheetRecords = [];
+
+    // Default Date & Time set to Current
+    const now = new Date();
+    document.getElementById('attDate').value = now.toISOString().split('T')[0];
+    document.getElementById('attTime').value = now.toTimeString().slice(0, 5);
+
+    // Helper: Show Alert
+    function showAlert(message, type = 'success') {
+      const box = document.getElementById('alertBox');
+      box.textContent = message;
+      box.className = `m-4 p-3 rounded text-sm font-medium ${type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+      box.classList.remove('hidden');
+      setTimeout(() => box.classList.add('hidden'), 4000);
+    }
+
+    // Auth State Listener
+    onAuthStateChanged(auth, (user) => {
+      const authSec = document.getElementById('authSection');
+      const userSec = document.getElementById('userSection');
+      const adminSec = document.getElementById('adminSection');
+      const logoutBtn = document.getElementById('logoutBtn');
+
+      if (user) {
+        authSec.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+
+        if (user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+          userSec.classList.add('hidden');
+          adminSec.classList.remove('hidden');
+          window.loadSheetData();
+        } else {
+          adminSec.classList.add('hidden');
+          userSec.classList.remove('hidden');
+          document.getElementById('userEmailDisplay').textContent = user.email;
+        }
+      } else {
+        authSec.classList.remove('hidden');
+        userSec.classList.add('hidden');
+        adminSec.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+      }
+    });
+
+    // User Login
+    document.getElementById('userLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        showAlert('Login အောင်မြင်ပါသည်။');
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    });
+
+    // User Sign Up
+    document.getElementById('userSignupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('signupEmail').value;
+      const password = document.getElementById('signupPassword').value;
+      try {
+        await createUserWithEmailAndPassword(auth, email, password);
+        showAlert('အကောင့်ဖွင့်ခြင်း အောင်မြင်ပါသည်။');
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    });
+
+    // Admin Login
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('adminEmail').value;
+      const password = document.getElementById('adminPassword').value;
+      if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        showAlert('ဤအကောင့်သည် Admin အကောင့် မဟုတ်ပါ။', 'error');
+        return;
+      }
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        showAlert('Admin အဖြစ် ဝင်ရောက်ပြီးပါပြီ။');
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+
+    // Submit Attendance to Google Sheet
+    document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submitAttBtn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+
+      const payload = {
+        email: auth.currentUser.email,
+        position: document.getElementById('position').value,
+        location: document.getElementById('location').value,
+        date: document.getElementById('attDate').value,
+        time: document.getElementById('attTime').value,
+        status: document.querySelector('input[name="status"]:checked').value
+      };
+
+      try {
+        await fetch(GOOGLE_SHEET_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'no-cors', // CORS issue ရှောင်ရန် no-cors သုံးထားပါသည်
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        showAlert(`Attendance (${payload.status}) ကို Google Sheet သို့ ပေးပို့ပြီးပါပြီ။`);
+        document.getElementById('position').value = '';
+        document.getElementById('location').value = '';
+      } catch (err) {
+        showAlert('Error sending data: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Attendance (Google Sheet သို့ပို့မည်)';
+      }
+    });
+
+    // Load Data for Admin
+    window.loadSheetData = async function() {
+      const tbody = document.getElementById('attendanceTableBody');
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4">Loading data...</td></tr>';
+      try {
+        const res = await fetch(GOOGLE_SHEET_WEBAPP_URL);
+        sheetRecords = await res.json();
+        tbody.innerHTML = '';
+
+        if (sheetRecords.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
+          return;
+        }
+
+        sheetRecords.forEach(row => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b hover:bg-gray-50';
+          tr.innerHTML = `
+            <td class="px-3 py-2">${row.Email || ''}</td>
+            <td class="px-3 py-2">${row.Position || ''}</td>
+            <td class="px-3 py-2">${row.Location || ''}</td>
+            <td class="px-3 py-2">${row.Date || ''}</td>
+            <td class="px-3 py-2">${row.Time || ''}</td>
+            <td class="px-3 py-2 font-semibold">${row.Status || ''}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။ Web App URL ကို စစ်ဆေးပါ။</td></tr>`;
+      }
+    };
+
+    // Export CSV
+    window.exportToCSV = function() {
+      if (sheetRecords.length === 0) {
+        showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
+        return;
+      }
+      const headers = ['Email', 'Position', 'Location', 'Date', 'Time', 'Status'];
+      const csvRows = [headers.join(',')];
+      sheetRecords.forEach(row => {
+        const values = headers.map(h => `"${(row[h] || '').toString().replace(/"/g, '""')}"`);
+        csvRows.push(values.join(','));
+      });
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `security_attendance_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+    };
+  </script>
+
+  <!-- UI Tab Switching Script -->
+  <script>
+    function switchTab(tab) {
+      const forms = ['userLogin', 'userSignup', 'adminLogin'];
+      forms.forEach(f => {
+        document.getElementById(`${f}Form`).classList.toggle('hidden', f !== tab);
+        const btn = document.getElementById(`tab-${f}`);
+        if (f === tab) {
+          btn.classList.add('border-b-2', 'border-slate-800', 'text-slate-800');
+          btn.classList.remove('text-gray-500');
+        } else {
+          btn.classList.remove('border-b-2', 'border-slate-800', 'text-slate-800');
+          btn.classList.add('text-gray-500');
+        }
+      });
+    }
+  </script>
+</body>
+</html>
