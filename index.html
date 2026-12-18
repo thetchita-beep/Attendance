@@ -297,7 +297,7 @@
     // Logout
     document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
 
-    // Submit Attendance to Google Sheet
+        // Submit Attendance to Google Sheet
     document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!auth.currentUser) {
@@ -305,18 +305,51 @@
         return;
       }
 
-      const btn = document.getElementById('submitAttBtn');
-      btn.disabled = true;
-      btn.textContent = 'Submitting...';
+      const posSelect = document.getElementById('position').value;
+      const locSelect = document.getElementById('location').value;
 
       const payload = {
         email: auth.currentUser.email,
-        position: document.getElementById('position').value,
-        location: document.getElementById('location').value,
+        position: posSelect === 'Other' ? document.getElementById('customPosition').value.trim() : posSelect,
+        location: locSelect === 'Other' ? document.getElementById('customLocation').value.trim() : locSelect,
         date: document.getElementById('attDate').value,
         time: document.getElementById('attTime').value,
         status: document.querySelector('input[name="status"]:checked').value
       };
+
+      if (!payload.position || !payload.location) {
+        showAlert('Position နှင့် Location ကို ပြည့်စုံစွာ ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('submitAttBtn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+
+      try {
+        await fetch(GOOGLE_SHEET_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        showAlert(`Attendance (${payload.status}) ကို Google Sheet သို့ ပေးပို့ပြီးပါပြီ။`);
+
+        document.getElementById('position').value = '';
+        document.getElementById('location').value = '';
+        document.getElementById('customPosition').value = '';
+        document.getElementById('customLocation').value = '';
+        document.getElementById('customPosition').classList.add('hidden');
+        document.getElementById('customLocation').classList.add('hidden');
+        document.getElementById('customPosition').required = false;
+        document.getElementById('customLocation').required = false;
+      } catch (err) {
+        showAlert('Error sending data: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Attendance (Google Sheet သို့ပို့မည်)';
+      }
+    });
 
       try {
         await fetch(GOOGLE_SHEET_WEBAPP_URL, {
