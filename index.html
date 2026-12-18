@@ -359,7 +359,13 @@
     function isSecurityOfficer(email) {
       return SECURITY_OFFICER_EMAILS.map(e => e.toLowerCase().trim()).includes((email || '').toLowerCase().trim());
     }
-
+    
+    function isPendingLeave(row) {
+  const status = String(row.Status || '').trim();
+  const approval = String(row.ApprovalStatus || '').trim();
+  return status === 'Leave' && (approval === 'Pending' || approval === '' || approval === '-');
+}
+    
     function formatDecisionLabel(status) {
       if (status === 'Approved') return 'ခွင့်ပြုသည်';
       if (status === 'Rejected') return 'ခွင့်မပြုဘူး';
