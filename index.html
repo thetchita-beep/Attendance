@@ -171,7 +171,7 @@
     </div>
   </div>
 
-   <!-- Firebase SDK v10 (Modular) -->
+     <!-- Firebase SDK v10 (Modular) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { 
@@ -297,7 +297,7 @@
     // Logout
     document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
 
-        // Submit Attendance to Google Sheet
+    // Submit Attendance to Google Sheet
     document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!auth.currentUser) {
@@ -343,24 +343,6 @@
         document.getElementById('customLocation').classList.add('hidden');
         document.getElementById('customPosition').required = false;
         document.getElementById('customLocation').required = false;
-      } catch (err) {
-        showAlert('Error sending data: ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Submit Attendance (Google Sheet သို့ပို့မည်)';
-      }
-    });
-
-      try {
-        await fetch(GOOGLE_SHEET_WEBAPP_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        showAlert(`Attendance (${payload.status}) ကို Google Sheet သို့ ပေးပို့ပြီးပါပြီ။`);
-        document.getElementById('position').value = '';
-        document.getElementById('location').value = '';
       } catch (err) {
         showAlert('Error sending data: ' + err.message, 'error');
       } finally {
@@ -423,39 +405,6 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     };
-  </script>
-  <script>
-  window.switchTab = function(tab) {
-    const forms = ['userLogin', 'userSignup', 'adminLogin'];
-    forms.forEach(f => {
-      const form = document.getElementById(`${f}Form`);
-      const btn = document.getElementById(`tab-${f}`);
-      if (form) form.classList.toggle('hidden', f !== tab);
-      if (btn) {
-        if (f === tab) {
-          btn.classList.add('border-b-2', 'border-slate-800', 'text-slate-800');
-          btn.classList.remove('text-gray-500');
-        } else {
-          btn.classList.remove('border-b-2', 'border-slate-800', 'text-slate-800');
-          btn.classList.add('text-gray-500');
-        }
-      }
-    });
-  };
-    window.toggleCustomInput = function(selectId, inputId) {
-  const select = document.getElementById(selectId);
-  const input = document.getElementById(inputId);
-  if (select.value === 'Other') {
-    input.classList.remove('hidden');
-    input.required = true;
-    input.focus();
-  } else {
-    input.classList.add('hidden');
-    input.required = false;
-    input.value = '';
-  }
-};
-</script>
-  
+  </script>  
 </body>
 </html>
