@@ -35,8 +35,8 @@
 
       <!-- Tabs -->
       <div class="flex border-b mb-5">
-        <button type="button" onclick="switchAuthTab('login')" id="tab-login" class="flex-1 py-2 font-semibold border-b-2 border-slate-800 text-slate-800">Login</button>
-        <button type="button" onclick="switchAuthTab('signup')" id="tab-signup" class="flex-1 py-2 font-semibold text-gray-500">Sign Up</button>
+        <button type="button" id="tab-login" class="flex-1 py-2 font-semibold border-b-2 border-slate-800 text-slate-800 cursor-pointer">Login</button>
+        <button type="button" id="tab-signup" class="flex-1 py-2 font-semibold text-gray-500 cursor-pointer">Sign Up</button>
       </div>
 
       <!-- Login Form -->
@@ -229,6 +229,53 @@
       </div>
     </div>
   </div>
+
+  <!-- Tab & UI Helper Script (Independent from Firebase) -->
+  <script>
+    (function() {
+      function switchAuthTab(tab) {
+        const loginForm = document.getElementById('emailLoginForm');
+        const signupForm = document.getElementById('emailSignupForm');
+        const loginTab = document.getElementById('tab-login');
+        const signupTab = document.getElementById('tab-signup');
+        if (!loginForm || !signupForm || !loginTab || !signupTab) return;
+
+        const isLogin = tab === 'login';
+        loginForm.classList.toggle('hidden', !isLogin);
+        signupForm.classList.toggle('hidden', isLogin);
+
+        loginTab.className = isLogin
+          ? 'flex-1 py-2 font-semibold border-b-2 border-slate-800 text-slate-800 cursor-pointer'
+          : 'flex-1 py-2 font-semibold text-gray-500 cursor-pointer';
+        signupTab.className = !isLogin
+          ? 'flex-1 py-2 font-semibold border-b-2 border-slate-800 text-slate-800 cursor-pointer'
+          : 'flex-1 py-2 font-semibold text-gray-500 cursor-pointer';
+      }
+
+      document.getElementById('tab-login')?.addEventListener('click', () => switchAuthTab('login'));
+      document.getElementById('tab-signup')?.addEventListener('click', () => switchAuthTab('signup'));
+      window.switchAuthTab = switchAuthTab;
+
+      window.toggleCustomInput = function(selectId, inputId) {
+        const select = document.getElementById(selectId);
+        const input = document.getElementById(inputId);
+        if (select.value === 'Other') {
+          input.classList.remove('hidden');
+          input.required = true;
+          input.focus();
+        } else {
+          input.classList.add('hidden');
+          input.required = false;
+          input.value = '';
+        }
+      };
+
+      window.toggleLeaveBox = function() {
+        const status = document.querySelector('input[name="status"]:checked').value;
+        document.getElementById('leaveBox').classList.toggle('hidden', status !== 'Leave');
+      };
+    })();
+  </script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -657,50 +704,6 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    };
-  </script>
-
-  <script>
-    window.switchAuthTab = function(tab) {
-      const loginForm = document.getElementById('emailLoginForm');
-      const signupForm = document.getElementById('emailSignupForm');
-      const loginTab = document.getElementById('tab-login');
-      const signupTab = document.getElementById('tab-signup');
-
-      if (tab === 'login') {
-        loginForm.classList.remove('hidden');
-        signupForm.classList.add('hidden');
-        loginTab.classList.add('border-b-2', 'border-slate-800', 'text-slate-800');
-        loginTab.classList.remove('text-gray-500');
-        signupTab.classList.remove('border-b-2', 'border-slate-800', 'text-slate-800');
-        signupTab.classList.add('text-gray-500');
-      } else {
-        signupForm.classList.remove('hidden');
-        loginForm.classList.add('hidden');
-        signupTab.classList.add('border-b-2', 'border-slate-800', 'text-slate-800');
-        signupTab.classList.remove('text-gray-500');
-        loginTab.classList.remove('border-b-2', 'border-slate-800', 'text-slate-800');
-        loginTab.classList.add('text-gray-500');
-      }
-    };
-
-    window.toggleCustomInput = function(selectId, inputId) {
-      const select = document.getElementById(selectId);
-      const input = document.getElementById(inputId);
-      if (select.value === 'Other') {
-        input.classList.remove('hidden');
-        input.required = true;
-        input.focus();
-      } else {
-        input.classList.add('hidden');
-        input.required = false;
-        input.value = '';
-      }
-    };
-
-    window.toggleLeaveBox = function() {
-      const status = document.querySelector('input[name="status"]:checked').value;
-      document.getElementById('leaveBox').classList.toggle('hidden', status !== 'Leave');
     };
   </script>
 </body>
