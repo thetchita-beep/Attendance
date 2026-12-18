@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ဝန်ထမ်း တက်ရောက်မှု နှင့် ခွင့် မှတ်တမ်း - Attendance & Leave Tracker</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Myanmar & Padauk & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600;700&family=Padauk:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Myanmar"', 'Padauk', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans Myanmar', 'Padauk', 'Inter', sans-serif;
+            background-color: #f4f7fb;
+            -webkit-font-smoothing: antialiased;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .action-card-btn {
+            transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .action-card-btn:active {
+            transform: scale(0.97);
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- ==================== AUTH VIEW (LOGIN / REGISTER) ==================== -->
+    <div id="authView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-indigo-50/60 to-slate-200">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
+            <!-- Header Banner -->
+            <div class="bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-600 p-6 text-white text-center">
+                <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center mx-auto mb-3 shadow-inner">
+                    <i class="fa-solid fa-user-clock text-2xl"></i>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight">တက်ရောက်မှု နှင့် ခွင့် မှတ်တမ်း</h1>
+                <p class="text-indigo-100 text-xs mt-1">Employee Attendance & Google Sheets Sync</p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex border-b border-slate-200 bg-slate-50/70">
+                <button id="tabLogin" type="button" class="flex-1 py-3.5 text-sm font-semibold text-indigo-700 border-b-2 border-indigo-600 bg-white transition">
+                    <i class="fa-solid fa-right-to-bracket mr-1.5"></i> အကောင့်ဝင်ရန်
+                </button>
+                <button id="tabRegister" type="button" class="flex-1 py-3.5 text-sm font-semibold text-slate-500 hover:text-slate-700 border-b-2 border-transparent transition">
+                    <i class="fa-solid fa-user-plus mr-1.5"></i> အကောင့်သစ်ဖွင့်ရန်
+                </button>
+            </div>
+
+            <div class="p-6 sm:p-7">
+                <!-- Login Form -->
+                <form id="loginForm" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">ဝန်ထမ်း ID (Employee ID)</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-id-badge absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="loginId" required placeholder="ဥပမာ - EMP-001 သို့မဟုတ် ADMIN"
+                                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">လျှို့ဝှက်နံပါတ် (PIN / Password)</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="password" id="loginPin" required placeholder="လျှို့ဝှက်နံပါတ် ရိုက်ထည့်ပါ"
+                                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        </div>
+                    </div>
+                    <button type="submit"
+                        class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-indigo-200 transition active:scale-[0.98]">
+                        ဝင်ရောက်မည် (Login)
+                    </button>
+
+                    <!-- Demo Credentials Hint -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1 mt-4">
+                        <p class="font-semibold text-slate-700"><i class="fa-solid fa-circle-info text-indigo-500 mr-1"></i> စမ်းသပ်ရန် အကောင့်များ:</p>
+                        <div class="flex justify-between">
+                            <span>ဝန်ထမ်း: <code class="font-bold text-indigo-700">EMP-001</code></span>
+                            <span>PIN: <code class="font-bold text-indigo-700">1234</code></span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>စီမံခန့်ခွဲသူ: <code class="font-bold text-rose-600">ADMIN</code></span>
+                            <span>PIN: <code class="font-bold text-rose-600">1234</code></span>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Register Form -->
+                <form id="registerForm" class="space-y-4 hidden">
+                    <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-700 flex items-start gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles mt-0.5"></i>
+                        <span>အကောင့်ဖွင့်ပြီးသည်နှင့် App မှ <strong>Employee ID</strong> (ဥပမာ - EMP-002) ကို အလိုအလျောက် သတ်မှတ်ပေးပါမည်။</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">အမည် အပြည့်အစုံ</label>
+                        <input type="text" id="regName" required placeholder="ဥပမာ - မသီတာထွန်း"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">ရာထူး / တာဝန် (Position)</label>
+                        <input type="text" id="regPosition" required placeholder="ဥပမာ - အင်ဂျင်နီယာ / စာရင်းကိုင်"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">တာဝန်ကျနေရာ (Assigned Location)</label>
+                        <input type="text" id="regLocation" required placeholder="ဥပမာ - ရန်ကုန်ရုံးချုပ် / မန္တလေးရုံးခွဲ"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">လျှို့ဝှက်နံပါတ် (PIN / Password)</label>
+                        <input type="password" id="regPin" required minlength="4" placeholder="အနည်းဆုံး ၄ လုံး သတ်မှတ်ပါ"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                    <button type="submit"
+                        class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-emerald-200 transition active:scale-[0.98]">
+                        အကောင့်ဖွင့်ပြီး ID ရယူမည်
+                    </button>
+                </form>
+
+                <!-- Newly Generated ID Banner -->
+                <div id="newIdAlert" class="hidden mt-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
+                    <p class="text-xs font-medium text-emerald-700 mb-1">အကောင့်ဖွင့်ခြင်း အောင်မြင်ပါသည်။ သင်၏ ID မှာ</p>
+                    <div id="generatedIdText" class="text-2xl font-bold text-emerald-800 tracking-wider my-1">EMP-002</div>
+                    <p class="text-[11px] text-emerald-600 mb-3">ဤ ID နှင့် PIN ကို အသုံးပြု၍ Login ဝင်ရောက်နိုင်ပါသည်။</p>
+                    <button id="useGeneratedIdBtn" type="button" class="px-4 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700 transition">
+                        ယခု ID ဖြင့် Login ဝင်ရန်
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP VIEW ==================== -->
+    <div id="appView" class="hidden min-h-screen flex flex-col">
+        <!-- Top Navigation Bar -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <i class="fa-solid fa-clipboard-user text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">တက်ရောက်မှု မှတ်တမ်း</h1>
+                            <span id="roleBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">EMP-001</span>
+                        </div>
+                        <p id="headerUserSubtitle" class="text-xs text-slate-500">မောင်မောင် • ဆရာဝန်/အင်ဂျင်နီယာ • ရန်ကုန်ရုံးချုပ်</p>
+                    </div>
+                </div>
+
+                <!-- Header Right Controls -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button id="openSheetsModalBtn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+                        <i class="fa-solid fa-table"></i>
+                        <span class="hidden sm:inline">Google Sheets ချိတ်ဆက်ရန်</span>
+                        <span id="sheetStatusDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+                    </button>
+                    <button id="logoutBtn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>ထွက်မည်</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Container -->
+        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6">
+
+            <!-- Live Clock & Date Card -->
+            <section class="bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-600 rounded-3xl p-5 sm:p-6 text-white shadow-lg shadow-indigo-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <p class="text-indigo-100 text-xs sm:text-sm font-medium mb-1">
+                        <i class="fa-regular fa-calendar-check mr-1.5"></i> ယနေ့ ရက်စွဲ (အချိန်နှင့်တပြေးညီ မှတ်တမ်းတင်မည်)
+                    </p>
+                    <h2 id="liveDateText" class="text-lg sm:text-2xl font-bold">Loading...</h2>
+                </div>
+                <div class="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-5 py-3 text-center sm:text-right">
+                    <p class="text-[11px] uppercase tracking-wider text-indigo-100 mb-0.5">Live Timestamp</p>
+                    <div id="liveTimeText" class="text-2xl sm:text-3xl font-bold tracking-wider tabular-nums">00:00:00</div>
+                </div>
+            </section>
+
+            <!-- ========== EMPLOYEE VIEW ========== -->
+            <div id="employeeSection" class="space-y-6">
+                <!-- One-Click Daily Attendance Actions -->
+                <section class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-fingerprint text-indigo-600"></i>
+                            <span>နေ့စဉ် တက်ရောက်မှု မှတ်သားရန် (နှိပ်သည့်အချိန် အတိအကျ မှတ်ပေးပါမည်)</span>
+                        </h3>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <!-- Check-In Button -->
+                        <button id="checkInBtn" type="button"
+                            class="action-card-btn group flex flex-col items-center justify-center p-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-200">
+                            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl mb-3 group-hover:scale-105 transition">
+                                <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                            </div>
+                            <span class="text-lg font-bold">တက်ရောက်</span>
+                            <span class="text-xs text-emerald-100 mt-0.5">Check-In</span>
+                        </button>
+
+                        <!-- Check-Out Button -->
+                        <button id="checkOutBtn" type="button"
+                            class="action-card-btn group flex flex-col items-center justify-center p-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-200">
+                            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl mb-3 group-hover:scale-105 transition">
+                                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                            </div>
+                            <span class="text-lg font-bold">ထွက်ချိန်</span>
+                            <span class="text-xs text-indigo-100 mt-0.5">Check-Out</span>
+                        </button>
+
+                        <!-- Leave Button -->
+                        <button id="openLeaveModalBtn" type="button"
+                            class="action-card-btn group flex flex-col items-center justify-center p-6 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-200">
+                            <div class="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl mb-3 group-hover:scale-105 transition">
+                                <i class="fa-solid fa-calendar-xmark"></i>
+                            </div>
+                            <span class="text-lg font-bold">ခွင့်ယူမည်</span>
+                            <span class="text-xs text-amber-100 mt-0.5">Request Leave</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Employee's Own Attendance History -->
+                <section class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i>
+                            <span>မိမိ၏ တက်ရောက်မှု မှတ်တမ်းများ</span>
+                        </h3>
+                        <span id="myLogsCount" class="text-xs font-semibold bg-slate-100 text-slate-600 px-3 py-1 rounded-full">0 ကြိမ်</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-semibold">
+                                    <th class="py-3.5 px-4">ID</th>
+                                    <th class="py-3.5 px-4">အမည် / ရာထူး</th>
+                                    <th class="py-3.5 px-4">တာဝန်ကျနေရာ</th>
+                                    <th class="py-3.5 px-4 text-center">အခြေအနေ</th>
+                                    <th class="py-3.5 px-4">ရက်စွဲ</th>
+                                    <th class="py-3.5 px-4">အချိန်အတိအကျ</th>
+                                    <th class="py-3.5 px-4">မှတ်ချက်</th>
+                                </tr>
+                            </thead>
+                            <tbody id="myLogsTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                    <div id="myLogsEmpty" class="hidden py-10 text-center text-slate-400 text-sm">
+                        <i class="fa-regular fa-folder-open text-2xl mb-2 block"></i>
+                        မှတ်တမ်းမရှိသေးပါ။ အပေါ်မှ ခလုတ်တစ်ခုခုကို နှိပ်ပြီး စတင်မှတ်သားနိုင်ပါသည်။
+                    </div>
+                </section>
+            </div>
+
+            <!-- ========== ADMIN DASHBOARD VIEW ========== -->
+            <div id="adminSection" class="hidden space-y-6">
+                <!-- Admin Summary Cards -->
+                <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">ဝန်ထမ်းစုစုပေါင်း</p>
+                            <h3 id="adminTotalUsers" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500">မှတ်တမ်းစုစုပေါင်း</p>
+                            <h3 id="adminTotalLogs" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-list-check"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-emerald-600">တက်ရောက် (ယနေ့)</p>
+                            <h3 id="adminTodayCheckIn" class="text-2xl font-bold text-emerald-700 mt-1">0</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-amber-600">ခွင့် (ယနေ့)</p>
+                            <h3 id="adminTodayLeave" class="text-2xl font-bold text-amber-700 mt-1">0</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-calendar-xmark"></i>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Registered Employees List -->
+                <section class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-address-card text-indigo-600"></i>
+                            <span>စာရင်းသွင်းထားသော ဝန်ထမ်းများ</span>
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-semibold">
+                                    <th class="py-3 px-4">ID</th>
+                                    <th class="py-3 px-4">အမည်</th>
+                                    <th class="py-3 px-4">ရာထူး</th>
+                                    <th class="py-3 px-4">တာဝန်ကျနေရာ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminUsersTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- All Attendance Records Table -->
+                <section class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-table-list text-indigo-600"></i>
+                            <span>ဝန်ထမ်းအားလုံး၏ တက်ရောက်မှု မှတ်တမ်း</span>
+                        </h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="relative">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                <input type="text" id="adminSearchInput" placeholder="ID, အမည်, နေရာ ရှာရန်..."
+                                    class="pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <select id="adminStatusFilter" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="all">အားလုံး</option>
+                                <option value="တက်ရောက်">တက်ရောက်</option>
+                                <option value="ထွက်ချိန်">ထွက်ချိန်</option>
+                                <option value="ခွင့်">ခွင့်</option>
+                            </select>
+                            <button id="exportCsvBtn" type="button"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm transition">
+                                <i class="fa-solid fa-file-csv"></i>
+                                <span>CSV ထုတ်ယူမည်</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-semibold">
+                                    <th class="py-3.5 px-4">ID</th>
+                                    <th class="py-3.5 px-4">အမည်</th>
+                                    <th class="py-3.5 px-4">ရာထူး</th>
+                                    <th class="py-3.5 px-4">တာဝန်ကျနေရာ</th>
+                                    <th class="py-3.5 px-4 text-center">အခြေအနေ</th>
+                                    <th class="py-3.5 px-4">ရက်စွဲ</th>
+                                    <th class="py-3.5 px-4">အချိန်အတိအကျ</th>
+                                    <th class="py-3.5 px-4">မှတ်ချက်</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminLogsTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                    <div id="adminLogsEmpty" class="hidden py-10 text-center text-slate-400 text-sm">
+                        ကိုက်ညီသော မှတ်တမ်းမရှိသေးပါ။
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== LEAVE REQUEST MODAL ==================== -->
+    <div id="leaveModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-xmark text-amber-500"></i>
+                    <span>ခွင့်ယူရန် အကြောင်းပြချက်</span>
+                </h3>
+                <button id="closeLeaveModalBtn" type="button" class="text-slate-400 hover:text-slate-600 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="leaveForm" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">ခွင့်အမျိုးအစား</label>
+                    <select id="leaveType" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <option value="နေမကောင်းခွင့်">နေမကောင်းခွင့် (Medical Leave)</option>
+                        <option value="အရေးပေါ်ခွင့်">အရေးပေါ်ခွင့် (Emergency Leave)</option>
+                        <option value="နှစ်ပတ်လည်ခွင့်">နှစ်ပတ်လည်ခွင့် (Annual Leave)</option>
+                        <option value="ကိုယ်ရေးကိုယ်တာခွင့်">ကိုယ်ရေးကိုယ်တာခွင့် (Personal Leave)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">အကြောင်းပြချက် အသေးစိတ်</label>
+                    <textarea id="leaveReason" rows="3" placeholder="အကြောင်းပြချက် ရေးသားနိုင်ပါသည်..."
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button id="cancelLeaveBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                        မလုပ်တော့ပါ
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-xl shadow-sm transition">
+                        ခွင့်မှတ်တမ်းတင်မည်
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== GOOGLE SHEETS SETTINGS MODAL ==================== -->
+    <div id="sheetsModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-100">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-table text-emerald-600"></i>
+                    <span>Google Sheets ချိတ်ဆက်ရန်</span>
+                </h3>
+                <button id="closeSheetsModalBtn" type="button" class="text-slate-400 hover:text-slate-600 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-sm">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Google Apps Script Web App URL</label>
+                    <input type="url" id="sheetsUrlInput" placeholder="https://script.google.com/macros/s/...../exec"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <p class="text-[11px] text-slate-500 mt-1">URL ထည့်သွင်းပြီး သိမ်းဆည်းထားပါက တက်ရောက်/ထွက်ချိန်/ခွင့် နှိပ်တိုင်း Google Sheets သို့ အလိုအလျောက် ပို့ဆောင်ပေးပါမည်။</p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                    <button id="clearSheetsUrlBtn" type="button" class="px-3.5 py-2 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition">
+                        URL ဖျက်မည်
+                    </button>
+                    <button id="saveSheetsUrlBtn" type="button" class="px-5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition">
+                        သိမ်းဆည်းမည်
+                    </button>
+                </div>
+
+                <hr class="border-slate-200">
+
+                <!-- Setup Instructions & Copyable Script -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+                    <h4 class="font-bold text-slate-800 text-xs sm:text-sm">ချိတ်ဆက်နည်း အဆင့်ဆင့်</h4>
+                    <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1">
+                        <li>Google Sheet အသစ်တစ်ခု ဖွင့်ပြီး ပထမဆုံးတန်း (Row 1) မှာ <code>ID, Name, Position, Location, Status, Date, Time, Note</code> ဟု ခေါင်းစဉ်တပ်ပါ။</li>
+                        <li>မီနူးမှ <strong>Extensions → Apps Script</strong> ကို နှိပ်ပါ။</li>
+                        <li>အောက်ပါ ကုဒ်ကို Copy ကူးပြီး ထည့်သွင်း၍ <strong>Save</strong> နှိပ်ပါ။</li>
+                        <li><strong>Deploy → New deployment</strong> → Type ကို <strong>Web app</strong> ရွေးပါ။ Who has access တွင် <strong>Anyone</strong> ရွေးပြီး Deploy လုပ်ပါ။</li>
+                        <li>ရရှိလာသော Web App URL ကို အပေါ်အကွက်တွင် ထည့်သွင်းသိမ်းဆည်းပါ။</li>
+                    </ol>
+
+                    <div class="relative">
+                        <button id="copyScriptBtn" type="button"
+                            class="absolute right-2 top-2 px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-medium rounded-lg transition">
+                            <i class="fa-regular fa-copy mr-1"></i> Copy
+                        </button>
+                        <pre id="appsScriptCode" class="bg-slate-900 text-emerald-300 p-3.5 rounded-xl text-[11px] overflow-x-auto leading-relaxed">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  sheet.appendRow([
+    data.id || '',
+    data.name || '',
+    data.position || '',
+    data.location || '',
+    data.status || '',
+    data.date || '',
+    data.time || '',
+    data.note || ''
+  ]);
+  return ContentService.createTextOutput("Success")
+    .setMimeType(ContentService.MimeType.TEXT);
+}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-medium max-w-sm">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastMessage">အောင်မြင်ပါသည်</span>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION SCRIPT ==================== -->
+    <script>
+        (function () {
+            // Storage Keys
+            const KEYS = {
+                USERS: 'att_v2_users',
+                COUNTER: 'att_v2_id_counter',
+                LOGS: 'att_v2_logs',
+                CURRENT_USER: 'att_v2_current_user',
+                SHEETS_URL: 'att_v2_sheets_url'
+            };
+
+            // State
+            let users = [];
+            let idCounter = 1;
+            let logs = [];
+            let currentUser = null;
+            let sheetsUrl = '';
+            let lastGeneratedId = '';
+            let toastTimer = null;
+
+            // DOM Helper
+            const $ = id => document.getElementById(id);
+
+            // Toast Notification
+            function showToast(msg, type = 'success') {
+                $('toastMessage').textContent = msg;
+                const icon = $('toastIcon');
+                if (type === 'success') icon.className = 'fa-solid fa-circle-check text-emerald-400';
+                else if (type === 'warning') icon.className = 'fa-solid fa-triangle-exclamation text-amber-400';
+                else if (type === 'error') icon.className = 'fa-solid fa-circle-xmark text-rose-400';
+                else icon.className = 'fa-solid fa-circle-info text-indigo-400';
+
+                const toast = $('toast');
+                toast.classList.remove('translate-y-24', 'opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.add('translate-y-24', 'opacity-0');
+                }, 3000);
+            }
+
+            // Escape HTML
+            function esc(str) {
+                const div = document.createElement('div');
+                div.textContent = str == null ? '' : String(str);
+                return div.innerHTML;
+            }
+
+            // Format Exact Date & Time
+            function getExactTimestamp() {
+                const now = new Date();
+                const y = now.getFullYear();
+                const m = String(now.getMonth() + 1).padStart(2, '0');
+                const d = String(now.getDate()).padStart(2, '0');
+                const dateStr = `${y}-${m}-${d}`;
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mm = String(now.getMinutes()).padStart(2, '0');
+                const ss = String(now.getSeconds()).padStart(2, '0');
+                const timeStr = `${hh}:${mm}:${ss}`;
+                return { dateStr, timeStr, now };
+            }
+
+            // Live Clock Tick
+            function updateLiveClock() {
+                const { dateStr, timeStr, now } = getExactTimestamp();
+                const days = ['တနင်္ဂနွေ', 'တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ'];
+                $('liveDateText').textContent = `${dateStr} (${days[now.getDay()]}နေ့)`;
+                $('liveTimeText').textContent = timeStr;
+            }
+
+            // Load & Save LocalStorage
+            function loadState() {
+                try {
+                    const savedUsers = localStorage.getItem(KEYS.USERS);
+                    users = savedUsers ? JSON.parse(savedUsers) : [
+                        { id: 'EMP-001', name: 'မောင်မောင်', position: 'ဆရာဝန်/အင်ဂျင်နီယာ', location: 'ရန်ကုန်ရုံးချုပ်', pin: '1234', role: 'user' },
+                        { id: 'ADMIN', name: 'စီမံခန့်ခွဲသူ', position: 'Administrator', location: 'HQ', pin: '1234', role: 'admin' }
+                    ];
+                    const savedCounter = parseInt(localStorage.getItem(KEYS.COUNTER), 10);
+                    idCounter = Number.isFinite(savedCounter) ? savedCounter : 1;
+                    const savedLogs = localStorage.getItem(KEYS.LOGS);
+                    logs = savedLogs ? JSON.parse(savedLogs) : [];
+                    sheetsUrl = localStorage.getItem(KEYS.SHEETS_URL) || '';
+                    const savedCurrent = localStorage.getItem(KEYS.CURRENT_USER);
+                    currentUser = savedCurrent ? JSON.parse(savedCurrent) : null;
+                } catch (e) {
+                    showToast('ဒေတာဖတ်ယူရာတွင် အမှားဖြစ်ပေါ်ပါသည်', 'error');
+                }
+                updateSheetStatusDot();
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(KEYS.USERS, JSON.stringify(users));
+                    localStorage.setItem(KEYS.COUNTER, String(idCounter));
+                    localStorage.setItem(KEYS.LOGS, JSON.stringify(logs));
+                    localStorage.setItem(KEYS.SHEETS_URL, sheetsUrl);
+                    if (currentUser) {
+                        localStorage.setItem(KEYS.CURRENT_USER, JSON.stringify(currentUser));
+                    } else {
+                        localStorage.removeItem(KEYS.CURRENT_USER);
+                    }
+                } catch (e) {
+                    showToast('ဒေတာသိမ်းဆည်း၍ မရပါ', 'warning');
+                }
+            }
+
+            function updateSheetStatusDot() {
+                const dot = $('sheetStatusDot');
+                if (sheetsUrl) {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-slate-300';
+                }
+            }
+
+            // Generate Sequential Employee ID
+            function generateNextEmployeeId() {
+                idCounter += 1;
+                return `EMP-${String(idCounter).padStart(3, '0')}`;
+            }
+
+            // Auth Tabs Switching
+            function switchAuthTab(tab) {
+                const isLogin = tab === 'login';
+                $('loginForm').classList.toggle('hidden', !isLogin);
+                $('registerForm').classList.toggle('hidden', isLogin);
+                $('newIdAlert').classList.add('hidden');
+
+                $('tabLogin').className = isLogin
+                    ? 'flex-1 py-3.5 text-sm font-semibold text-indigo-700 border-b-2 border-indigo-600 bg-white transition'
+                    : 'flex-1 py-3.5 text-sm font-semibold text-slate-500 hover:text-slate-700 border-b-2 border-transparent transition';
+                $('tabRegister').className = !isLogin
+                    ? 'flex-1 py-3.5 text-sm font-semibold text-indigo-700 border-b-2 border-indigo-600 bg-white transition'
+                    : 'flex-1 py-3.5 text-sm font-semibold text-slate-500 hover:text-slate-700 border-b-2 border-transparent transition';
+            }
+
+            // Status Badge HTML
+            function getStatusBadge(status) {
+                if (status === 'တက်ရောက်') {
+                    return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700"><i class="fa-solid fa-circle-check text-[10px]"></i> တက်ရောက်</span>';
+                } else if (status === 'ထွက်ချိန်') {
+                    return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700"><i class="fa-solid fa-arrow-right-from-bracket text-[10px]"></i> ထွက်ချိန်</span>';
+                }
+                return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700"><i class="fa-solid fa-calendar-xmark text-[10px]"></i> ခွင့်</span>';
+            }
+
+            // Send Record to Google Sheets via Apps Script Web App
+            async function syncToGoogleSheets(record) {
+                if (!sheetsUrl) return;
+                try {
+                    await fetch(sheetsUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(record)
+                    });
+                    showToast('Google Sheets သို့ ပို့ဆောင်ပြီးပါပြီ ✓', 'info');
+                } catch (err) {
+                    showToast('Google Sheets ချိတ်ဆက်မှု မအောင်မြင်ပါ', 'warning');
+                }
+            }
+
+            // Record Attendance Action
+            function recordAttendance(status, note = '-') {
+                if (!currentUser) return;
+                const { dateStr, timeStr } = getExactTimestamp();
+                const entry = {
+                    logId: 'log_' + Date.now(),
+                    id: currentUser.id,
+                    name: currentUser.name,
+                    position: currentUser.position,
+                    location: currentUser.location,
+                    status: status,
+                    date: dateStr,
+                    time: timeStr,
+                    note: note || '-'
+                };
+
+                logs.unshift(entry);
+                saveState();
+                renderMyLogs();
+                showToast(`${status} မှတ်တမ်းတင်ပြီး (${timeStr})`);
+                syncToGoogleSheets(entry);
+            }
+
+            // Render Employee's Own Logs
+            function renderMyLogs() {
+                if (!currentUser) return;
+                const myLogs = logs.filter(l => l.id === currentUser.id);
+                const tbody = $('myLogsTableBody');
+                tbody.innerHTML = '';
+                $('myLogsCount').textContent = `${myLogs.length} ကြိမ်`;
+
+                if (myLogs.length === 0) {
+                    $('myLogsEmpty').classList.remove('hidden');
+                    return;
+                }
+                $('myLogsEmpty').classList.add('hidden');
+
+                myLogs.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/70 transition';
+                    tr.innerHTML = `
+                        <td class="py-3 px-4 font-bold text-indigo-700 whitespace-nowrap">${esc(item.id)}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <div class="font-semibold text-slate-800">${esc(item.name)}</div>
+                            <div class="text-[11px] text-slate-500">${esc(item.position)}</div>
+                        </td>
+                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${esc(item.location)}</td>
+                        <td class="py-3 px-4 text-center whitespace-nowrap">${getStatusBadge(item.status)}</td>
+                        <td class="py-3 px-4 text-slate-600 tabular-nums whitespace-nowrap">${esc(item.date)}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800 tabular-nums whitespace-nowrap">${esc(item.time)}</td>
+                        <td class="py-3 px-4 text-slate-500 text-xs max-w-xs">${esc(item.note)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Render Admin Dashboard
+            function renderAdminDashboard() {
+                const { dateStr } = getExactTimestamp();
+                const employeesOnly = users.filter(u => u.role !== 'admin');
+                $('adminTotalUsers').textContent = employeesOnly.length;
+                $('adminTotalLogs').textContent = logs.length;
+                $('adminTodayCheckIn').textContent = logs.filter(l => l.date === dateStr && l.status === 'တက်ရောက်').length;
+                $('adminTodayLeave').textContent = logs.filter(l => l.date === dateStr && l.status === 'ခွင့်').length;
+
+                // Registered Users Table
+                const uBody = $('adminUsersTableBody');
+                uBody.innerHTML = '';
+                employeesOnly.forEach(u => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/70';
+                    tr.innerHTML = `
+                        <td class="py-3 px-4 font-bold text-indigo-700">${esc(u.id)}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800">${esc(u.name)}</td>
+                        <td class="py-3 px-4 text-slate-600">${esc(u.position)}</td>
+                        <td class="py-3 px-4 text-slate-600">${esc(u.location)}</td>
+                    `;
+                    uBody.appendChild(tr);
+                });
+
+                // Filtered Logs Table
+                const q = $('adminSearchInput').value.trim().toLowerCase();
+                const statusFilter = $('adminStatusFilter').value;
+                const filtered = logs.filter(item => {
+                    const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
+                    const matchesQuery = !q ||
+                        item.id.toLowerCase().includes(q) ||
+                        item.name.toLowerCase().includes(q) ||
+                        item.location.toLowerCase().includes(q) ||
+                        item.position.toLowerCase().includes(q);
+                    return matchesStatus && matchesQuery;
+                });
+
+                const lBody = $('adminLogsTableBody');
+                lBody.innerHTML = '';
+                if (filtered.length === 0) {
+                    $('adminLogsEmpty').classList.remove('hidden');
+                    return;
+                }
+                $('adminLogsEmpty').classList.add('hidden');
+
+                filtered.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/70 transition';
+                    tr.innerHTML = `
+                        <td class="py-3 px-4 font-bold text-indigo-700 whitespace-nowrap">${esc(item.id)}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${esc(item.name)}</td>
+                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${esc(item.position)}</td>
+                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${esc(item.location)}</td>
+                        <td class="py-3 px-4 text-center whitespace-nowrap">${getStatusBadge(item.status)}</td>
+                        <td class="py-3 px-4 text-slate-600 tabular-nums whitespace-nowrap">${esc(item.date)}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800 tabular-nums whitespace-nowrap">${esc(item.time)}</td>
+                        <td class="py-3 px-4 text-slate-500 text-xs">${esc(item.note)}</td>
+                    `;
+                    lBody.appendChild(tr);
+                });
+            }
+
+            // Render App View based on Auth State
+            function renderApp() {
+                if (!currentUser) {
+                    $('authView').classList.remove('hidden');
+                    $('appView').classList.add('hidden');
+                    return;
+                }
+                $('authView').classList.add('hidden');
+                $('appView').classList.remove('hidden');
+
+                $('roleBadge').textContent = currentUser.id;
+                $('headerUserSubtitle').textContent = `${currentUser.name} • ${currentUser.position} • ${currentUser.location}`;
+
+                if (currentUser.role === 'admin') {
+                    $('roleBadge').className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+                    $('employeeSection').classList.add('hidden');
+                    $('adminSection').classList.remove('hidden');
+                    renderAdminDashboard();
+                } else {
+                    $('roleBadge').className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700';
+                    $('adminSection').classList.add('hidden');
+                    $('employeeSection').classList.remove('hidden');
+                    renderMyLogs();
+                }
+            }
+
+            // ==================== EVENT LISTENERS ====================
+            $('tabLogin').addEventListener('click', () => switchAuthTab('login'));
+            $('tabRegister').addEventListener('click', () => switchAuthTab('register'));
+
+            // Login Submit
+            $('loginForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const id = $('loginId').value.trim().toUpperCase();
+                const pin = $('loginPin').value.trim();
+                const found = users.find(u => u.id.toUpperCase() === id && u.pin === pin);
+                if (!found) {
+                    showToast('ID သို့မဟုတ် လျှို့ဝှက်နံပါတ် မှားယွင်းနေပါသည်', 'error');
+                    return;
+                }
+                currentUser = found;
+                saveState();
+                $('loginForm').reset();
+                renderApp();
+                showToast(`မင်္ဂလာပါ ${found.name}`);
+            });
+
+            // Register Submit (Auto-ID Generation)
+            $('registerForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const name = $('regName').value.trim();
+                const position = $('regPosition').value.trim();
+                const location = $('regLocation').value.trim();
+                const pin = $('regPin').value.trim();
+                if (!name || !position || !location || !pin) return;
+
+                const newId = generateNextEmployeeId();
+                const newUser = { id: newId, name, position, location, pin, role: 'user' };
+                users.push(newUser);
+                saveState();
+
+                lastGeneratedId = newId;
+                $('generatedIdText').textContent = newId;
+                $('newIdAlert').classList.remove('hidden');
+                $('registerForm').reset();
+                showToast(`အကောင့်သစ်ဖွင့်ပြီးပါပြီ (ID: ${newId})`);
+            });
+
+            $('useGeneratedIdBtn').addEventListener('click', () => {
+                switchAuthTab('login');
+                $('loginId').value = lastGeneratedId;
+                $('loginPin').focus();
+            });
+
+            // Logout
+            $('logoutBtn').addEventListener('click', () => {
+                currentUser = null;
+                saveState();
+                renderApp();
+                showToast('အကောင့်မှ ထွက်လိုက်ပါပြီ', 'info');
+            });
+
+            // Attendance Buttons
+            $('checkInBtn').addEventListener('click', () => recordAttendance('တက်ရောက်', 'ပုံမှန်တက်ရောက်'));
+            $('checkOutBtn').addEventListener('click', () => recordAttendance('ထွက်ချိန်', 'အလုပ်ဆင်းချိန်'));
+
+            // Leave Modal
+            const leaveModal = $('leaveModal');
+            $('openLeaveModalBtn').addEventListener('click', () => {
+                leaveModal.classList.remove('hidden');
+                leaveModal.classList.add('flex');
+            });
+            const closeLeaveModal = () => {
+                leaveModal.classList.add('hidden');
+                leaveModal.classList.remove('flex');
+            };
+            $('closeLeaveModalBtn').addEventListener('click', closeLeaveModal);
+            $('cancelLeaveBtn').addEventListener('click', closeLeaveModal);
+            leaveModal.addEventListener('click', e => { if (e.target === leaveModal) closeLeaveModal(); });
+
+            $('leaveForm').addEventListener('submit', e => {
+                e.preventDefault();
+                const type = $('leaveType').value;
+                const reason = $('leaveReason').value.trim();
+                const note = reason ? `${type} - ${reason}` : type;
+                recordAttendance('ခွင့်', note);
+                $('leaveForm').reset();
+                closeLeaveModal();
+            });
+
+            // Google Sheets Modal
+            const sheetsModal = $('sheetsModal');
+            $('openSheetsModalBtn').addEventListener('click', () => {
+                $('sheetsUrlInput').value = sheetsUrl;
+                sheetsModal.classList.remove('hidden');
+                sheetsModal.classList.add('flex');
+            });
+            const closeSheetsModal = () => {
+                sheetsModal.classList.add('hidden');
+                sheetsModal.classList.remove('flex');
+            };
+            $('closeSheetsModalBtn').addEventListener('click', closeSheetsModal);
+            sheetsModal.addEventListener('click', e => { if (e.target === sheetsModal) closeSheetsModal(); });
+
+            $('saveSheetsUrlBtn').addEventListener('click', () => {
+                sheetsUrl = $('sheetsUrlInput').value.trim();
+                saveState();
+                updateSheetStatusDot();
+                closeSheetsModal();
+                showToast(sheetsUrl ? 'Google Sheets URL သိမ်းဆည်းပြီးပါပြီ' : 'URL အလွတ်ဖြစ်နေပါသည်', sheetsUrl ? 'success' : 'warning');
+            });
+
+            $('clearSheetsUrlBtn').addEventListener('click', () => {
+                sheetsUrl = '';
+                $('sheetsUrlInput').value = '';
+                saveState();
+                updateSheetStatusDot();
+                showToast('Google Sheets ချိတ်ဆက်မှုကို ဖျက်လိုက်ပါပြီ', 'info');
+            });
+
+            // Copy Apps Script Code (iFrame-safe execCommand fallback)
+            $('copyScriptBtn').addEventListener('click', () => {
+                const code = $('appsScriptCode').textContent;
+                const textarea = document.createElement('textarea');
+                textarea.value = code;
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('Apps Script ကုဒ်ကို Copy ကူးပြီးပါပြီ');
+                } catch (e) {
+                    showToast('Copy ကူး၍ မရပါ', 'warning');
+                }
+                document.body.removeChild(textarea);
+            });
+
+            // Admin Filters & CSV Export
+            $('adminSearchInput').addEventListener('input', renderAdminDashboard);
+            $('adminStatusFilter').addEventListener('change', renderAdminDashboard);
+
+            $('exportCsvBtn').addEventListener('click', () => {
+                if (logs.length === 0) {
+                    showToast('ထုတ်ယူရန် မှတ်တမ်းမရှိသေးပါ', 'warning');
+                    return;
+                }
+                const headers = ['ID', 'အမည်', 'ရာထူး', 'တာဝန်ကျနေရာ', 'အခြေအနေ', 'ရက်စွဲ', 'အချိန်အတိအကျ', 'မှတ်ချက်'];
+                const rows = [headers, ...logs.map(l => [l.id, l.name, l.position, l.location, l.status, l.date, l.time, l.note])];
+                const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `attendance_all_${getExactTimestamp().dateStr}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('CSV ဖိုင် ထုတ်ယူပြီးပါပြီ');
+            });
+
+            // Initialize App
+            loadState();
+            updateLiveClock();
+            setInterval(updateLiveClock, 1000);
+            renderApp();
+        })();
+    </script>
+</body>
+</html>
