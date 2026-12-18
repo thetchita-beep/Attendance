@@ -385,5 +385,24 @@
       URL.revokeObjectURL(url);
     };
   </script>
+  <script>
+  window.switchTab = function(tab) {
+    const forms = ['userLogin', 'userSignup', 'adminLogin'];
+    forms.forEach(f => {
+      const form = document.getElementById(`${f}Form`);
+      const btn = document.getElementById(`tab-${f}`);
+      if (form) form.classList.toggle('hidden', f !== tab);
+      if (btn) {
+        if (f === tab) {
+          btn.classList.add('border-b-2', 'border-slate-800', 'text-slate-800');
+          btn.classList.remove('text-gray-500');
+        } else {
+          btn.classList.remove('border-b-2', 'border-slate-800', 'text-slate-800');
+          btn.classList.add('text-gray-500');
+        }
+      }
+    });
+  };
+</script>
 </body>
 </html>
