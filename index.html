@@ -165,7 +165,7 @@
     </div>
   </div>
 
-  <!-- Firebase SDK v10 (Modular) -->
+   <!-- Firebase SDK v10 (Modular) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { 
@@ -176,35 +176,36 @@
       onAuthStateChanged 
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-    // ========================================================
-    // TODO: 1. မိမိ၏ Firebase Config ကို ဤနေရာတွင် အစားထိုးပါ
-    // ========================================================
-   // For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyDfojAstWQ04XYDN6xV-CcrYBaKlE4waUE",
-  authDomain: "mingalarchat-645b7.firebaseapp.com",
-  projectId: "mingalarchat-645b7",
-  storageBucket: "mingalarchat-645b7.firebasestorage.app",
-  messagingSenderId: "948228742024",
-  appId: "1:948228742024:web:2e7be7a57c8b4b7754b83d",
-  measurementId: "G-ZSYB0KTK7W"
-};
+    // Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyDfojAstWQ04XYDN6xV-CcrYBaKlE4waUE",
+      authDomain: "mingalarchat-645b7.firebaseapp.com",
+      projectId: "mingalarchat-645b7",
+      storageBucket: "mingalarchat-645b7.firebasestorage.app",
+      messagingSenderId: "948228742024",
+      appId: "1:948228742024:web:2e7be7a57c8b4b7754b83d",
+      measurementId: "G-ZSYB0KTK7W"
+    };
 
-    // ========================================================
-    // TODO: 2. Admin Email နှင့် Google Sheet Web App URL ထည့်ပါ
-    // ========================================================
     const ADMIN_EMAIL = "inbin.hz2024@gmail.com"; 
-    const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxPALEjGBRkH_U8x6EkSuJUJExEUwvwSn4R5xTfYxOll6YppK4SPitZL4r8TZO_En31TQ/exec";
+    const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwJnS6rCyZVB5TKOsp8lWrgdOUHRLXeGiOw64gk07Tb9pzMrOJpCHs3xGk609gB1K6nug/exec";
 
-    // Initialize Firebase
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
     let sheetRecords = [];
 
-    // Default Date & Time set to Current
+    // Helper: Get Local Date (YYYY-MM-DD) - Fixes UTC timezone bug
+    function getLocalDateString(date = new Date()) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    // Default Date & Time set to Current Local Time
     const now = new Date();
-    document.getElementById('attDate').value = now.toISOString().split('T')[0];
+    document.getElementById('attDate').value = getLocalDateString(now);
     document.getElementById('attTime').value = now.toTimeString().slice(0, 5);
 
     // Helper: Show Alert
@@ -247,7 +248,7 @@ const firebaseConfig = {
     // User Login
     document.getElementById('userLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = document.getElementById('loginEmail').value;
+      const email = document.getElementById('loginEmail').value.trim();
       const password = document.getElementById('loginPassword').value;
       try {
         await signInWithEmailAndPassword(auth, email, password);
@@ -260,7 +261,7 @@ const firebaseConfig = {
     // User Sign Up
     document.getElementById('userSignupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = document.getElementById('signupEmail').value;
+      const email = document.getElementById('signupEmail').value.trim();
       const password = document.getElementById('signupPassword').value;
       try {
         await createUserWithEmailAndPassword(auth, email, password);
@@ -273,7 +274,7 @@ const firebaseConfig = {
     // Admin Login
     document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = document.getElementById('adminEmail').value;
+      const email = document.getElementById('adminEmail').value.trim();
       const password = document.getElementById('adminPassword').value;
       if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
         showAlert('ဤအကောင့်သည် Admin အကောင့် မဟုတ်ပါ။', 'error');
@@ -293,6 +294,11 @@ const firebaseConfig = {
     // Submit Attendance to Google Sheet
     document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!auth.currentUser) {
+        showAlert('ကျေးဇူးပြု၍ Login အရင်ဝင်ပါ။', 'error');
+        return;
+      }
+
       const btn = document.getElementById('submitAttBtn');
       btn.disabled = true;
       btn.textContent = 'Submitting...';
@@ -309,8 +315,8 @@ const firebaseConfig = {
       try {
         await fetch(GOOGLE_SHEET_WEBAPP_URL, {
           method: 'POST',
-          mode: 'no-cors', // CORS issue ရှောင်ရန် no-cors သုံးထားပါသည်
-          headers: { 'Content-Type': 'application/json' },
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
         showAlert(`Attendance (${payload.status}) ကို Google Sheet သို့ ပေးပို့ပြီးပါပြီ။`);
@@ -324,75 +330,60 @@ const firebaseConfig = {
       }
     });
 
-    // Load Data for Admin
+    // Load Data for Admin (Safe against XSS using textContent)
     window.loadSheetData = async function() {
       const tbody = document.getElementById('attendanceTableBody');
       tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4">Loading data...</td></tr>';
       try {
         const res = await fetch(GOOGLE_SHEET_WEBAPP_URL);
+        if (!res.ok) throw new Error('Network response was not ok');
         sheetRecords = await res.json();
         tbody.innerHTML = '';
 
-        if (sheetRecords.length === 0) {
+        if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
           tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
           return;
         }
 
+        const fields = ['Email', 'Position', 'Location', 'Date', 'Time', 'Status'];
         sheetRecords.forEach(row => {
           const tr = document.createElement('tr');
           tr.className = 'border-b hover:bg-gray-50';
-          tr.innerHTML = `
-            <td class="px-3 py-2">${row.Email || ''}</td>
-            <td class="px-3 py-2">${row.Position || ''}</td>
-            <td class="px-3 py-2">${row.Location || ''}</td>
-            <td class="px-3 py-2">${row.Date || ''}</td>
-            <td class="px-3 py-2">${row.Time || ''}</td>
-            <td class="px-3 py-2 font-semibold">${row.Status || ''}</td>
-          `;
+          fields.forEach(field => {
+            const td = document.createElement('td');
+            td.className = field === 'Status' ? 'px-3 py-2 font-semibold' : 'px-3 py-2';
+            td.textContent = row[field] ?? '';
+            tr.appendChild(td);
+          });
           tbody.appendChild(tr);
         });
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။ Web App URL ကို စစ်ဆေးပါ။</td></tr>`;
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။ Web App URL နှင့် Permissions ကို စစ်ဆေးပါ။</td></tr>';
       }
     };
 
-    // Export CSV
+    // Export CSV (With UTF-8 BOM for Myanmar text in Excel)
     window.exportToCSV = function() {
-      if (sheetRecords.length === 0) {
+      if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
         showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
         return;
       }
       const headers = ['Email', 'Position', 'Location', 'Date', 'Time', 'Status'];
       const csvRows = [headers.join(',')];
       sheetRecords.forEach(row => {
-        const values = headers.map(h => `"${(row[h] || '').toString().replace(/"/g, '""')}"`);
+        const values = headers.map(h => `"${(row[h] ?? '').toString().replace(/"/g, '""')}"`);
         csvRows.push(values.join(','));
       });
-      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `security_attendance_${new Date().toISOString().split('T')[0]}.csv`;
+      a.download = `security_attendance_${getLocalDateString()}.csv`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     };
-  </script>
-
-  <!-- UI Tab Switching Script -->
-  <script>
-    function switchTab(tab) {
-      const forms = ['userLogin', 'userSignup', 'adminLogin'];
-      forms.forEach(f => {
-        document.getElementById(`${f}Form`).classList.toggle('hidden', f !== tab);
-        const btn = document.getElementById(`tab-${f}`);
-        if (f === tab) {
-          btn.classList.add('border-b-2', 'border-slate-800', 'text-slate-800');
-          btn.classList.remove('text-gray-500');
-        } else {
-          btn.classList.remove('border-b-2', 'border-slate-800', 'text-slate-800');
-          btn.classList.add('text-gray-500');
-        }
-      });
-    }
   </script>
 </body>
 </html>
