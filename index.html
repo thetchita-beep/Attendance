@@ -499,6 +499,7 @@
     let lastKnownDecisions = {};
     let busyRequestIds = new Set();
     let categoryMode = 'month';
+    let activeUiUid = '';
 
     let leaveProofData = {
       fileName: '',
@@ -671,12 +672,52 @@
           }
         }
       }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
       try {
-        const res = await fetch(`${GOOGLE_SHEET_WEBAPP_URL}?action=profile&uid=${encodeURIComponent(user.uid)}&email=${encodeURIComponent(emailKey)}&t=${Date.now()}`);
+        const url = `${GOOGLE_SHEET_WEBAPP_URL}?action=profile&uid=${encodeURIComponent(user.uid)}&email=${encodeURIComponent(emailKey)}&t=${Date.now()}`;
+        const res = await fetch(url, { signal: controller.signal });
         const data = await res.json();
         if (data && data.name) return String(data.name).trim();
       } catch (_) {}
+      finally {
+        clearTimeout(timer);
+      }
       return '';
+    }
+
+    function getImmediateUserName(user) {
+      const emailKey = (user.email || '').toLowerCase().trim();
+      const emailPrefix = emailKey ? emailKey.split('@')[0] : '';
+      const cachedByUid = (localStorage.getItem(`att_name_${user.uid}`) || '').trim();
+      const cachedByEmail = (emailKey ? localStorage.getItem(`att_name_email_${emailKey}`) : '').trim();
+      const authDisplayName = (user.displayName || '').trim();
+
+      return (
+        (pendingSignupName && pendingSignupName.trim()) ||
+        FIXED_NAMES[emailKey] ||
+        (authDisplayName && authDisplayName !== emailPrefix ? authDisplayName : '') ||
+        (cachedByUid && cachedByUid !== emailPrefix ? cachedByUid : '') ||
+        (cachedByEmail && cachedByEmail !== emailPrefix ? cachedByEmail : '') ||
+        authDisplayName ||
+        cachedByUid ||
+        cachedByEmail ||
+        emailPrefix ||
+        'User'
+      );
+    }
+
+    function applyUserNameToUI(user, name) {
+      if (!name || activeUiUid !== user.uid) return;
+      currentUserName = name;
+      if (isSecurityOfficer(user.email)) {
+        const el = document.getElementById('officerNameDisplay');
+        if (el) el.textContent = name;
+      } else {
+        const el = document.getElementById('userNameDisplay');
+        if (el) el.textContent = name;
+      }
     }
 
     document.getElementById('emailSignupForm').addEventListener('submit', async (e) => {
@@ -727,51 +768,51 @@
     });
 
     async function resolveUserName(user, records = null) {
-  const emailKey = (user.email || '').toLowerCase().trim();
-  const emailPrefix = emailKey ? emailKey.split('@')[0] : '';
-  const cachedByUid = (localStorage.getItem(`att_name_${user.uid}`) || '').trim();
-  const cachedByEmail = (emailKey ? localStorage.getItem(`att_name_email_${emailKey}`) : '').trim();
-  const authDisplayName = (user.displayName || '').trim();
+      const emailKey = (user.email || '').toLowerCase().trim();
+      const emailPrefix = emailKey ? emailKey.split('@')[0] : '';
+      const cachedByUid = (localStorage.getItem(`att_name_${user.uid}`) || '').trim();
+      const cachedByEmail = (emailKey ? localStorage.getItem(`att_name_email_${emailKey}`) : '').trim();
+      const authDisplayName = (user.displayName || '').trim();
 
-  // Auth displayName က email prefix နဲ့ တူနေရင် fallback အဖြစ်သာ မှတ်ယူမည်
-  const validAuthName = authDisplayName && authDisplayName !== emailPrefix ? authDisplayName : '';
-  const validCachedName =
-    (cachedByUid && cachedByUid !== emailPrefix ? cachedByUid : '') ||
-    (cachedByEmail && cachedByEmail !== emailPrefix ? cachedByEmail : '');
+      const validAuthName = authDisplayName && authDisplayName !== emailPrefix ? authDisplayName : '';
+      const validCachedName =
+        (cachedByUid && cachedByUid !== emailPrefix ? cachedByUid : '') ||
+        (cachedByEmail && cachedByEmail !== emailPrefix ? cachedByEmail : '');
 
-  const sheetName = (await lookupProfileNameFromSheet(user, records)).trim();
-  const validSheetName = sheetName && sheetName !== emailPrefix ? sheetName : '';
+      const sheetName = (await lookupProfileNameFromSheet(user, records)).trim();
+      const validSheetName = sheetName && sheetName !== emailPrefix ? sheetName : '';
 
-  const resolved =
-    (pendingSignupName && pendingSignupName.trim()) ||
-    FIXED_NAMES[emailKey] ||
-    validSheetName ||
-    validAuthName ||
-    validCachedName ||
-    authDisplayName ||
-    cachedByUid ||
-    cachedByEmail ||
-    emailPrefix ||
-    'User';
+      const resolved =
+        (pendingSignupName && pendingSignupName.trim()) ||
+        FIXED_NAMES[emailKey] ||
+        validSheetName ||
+        validAuthName ||
+        validCachedName ||
+        authDisplayName ||
+        cachedByUid ||
+        cachedByEmail ||
+        emailPrefix ||
+        'User';
 
-  pendingSignupName = '';
+      pendingSignupName = '';
 
-  if (resolved && resolved !== emailPrefix) {
-    localStorage.setItem(`att_name_${user.uid}`, resolved);
-    if (emailKey) localStorage.setItem(`att_name_email_${emailKey}`, resolved);
-    if (user.displayName !== resolved) {
-      try { await updateProfile(user, { displayName: resolved }); } catch (_) {}
+      if (resolved && resolved !== emailPrefix) {
+        localStorage.setItem(`att_name_${user.uid}`, resolved);
+        if (emailKey) localStorage.setItem(`att_name_email_${emailKey}`, resolved);
+        if (user.displayName !== resolved) {
+          try { await updateProfile(user, { displayName: resolved }); } catch (_) {}
+        }
+        if (!validSheetName) {
+          syncUserProfileToSheet(user, resolved);
+        }
+      }
+      return resolved;
     }
-    if (!validSheetName) {
-      syncUserProfileToSheet(user, resolved);
-    }
-  }
-  return resolved;
-}
-    
+
     async function renderAuthenticatedUI(user) {
       stopPolling();
       lastKnownDecisions = {};
+      activeUiUid = user.uid;
 
       const authSec = document.getElementById('authSection');
       const userSec = document.getElementById('userSection');
@@ -780,8 +821,9 @@
       const roleBadge = document.getElementById('roleBadge');
 
       currentUserEmail = (user.email || '').toLowerCase().trim();
-      currentUserName = await resolveUserName(user);
+      currentUserName = getImmediateUserName(user);
 
+      // Network ကို မစောင့်ဘဲ page ကို ချက်ချင်းပြပါ
       authSec.classList.add('hidden');
       logoutBtn.classList.remove('hidden');
       roleBadge.classList.remove('hidden');
@@ -801,6 +843,15 @@
         window.loadMyRequests(false);
         pollTimer = setInterval(() => window.loadMyRequests(false), 30000);
       }
+
+      // Sheet profile name ကို နောက်ကနေ sync လုပ်ပြီး ရလာရင် UI ကို update လုပ်ပါ
+      const resolved = await resolveUserName(user);
+      if (resolved && resolved !== currentUserName && activeUiUid === user.uid) {
+        applyUserNameToUI(user, resolved);
+        if (!isSecurityOfficer(user.email)) {
+          window.loadMyRequests(false);
+        }
+      }
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -811,10 +862,18 @@
       const roleBadge = document.getElementById('roleBadge');
 
       if (user) {
-        try { await user.reload(); } catch (_) {}
-        await renderAuthenticatedUI(auth.currentUser || user);
+        await renderAuthenticatedUI(user);
+        user.reload().then(async () => {
+          const freshUser = auth.currentUser || user;
+          if (!freshUser || activeUiUid !== freshUser.uid) return;
+          const resolved = await resolveUserName(freshUser);
+          if (resolved && resolved !== currentUserName && activeUiUid === freshUser.uid) {
+            applyUserNameToUI(freshUser, resolved);
+          }
+        }).catch(() => {});
       } else {
         stopPolling();
+        activeUiUid = '';
         currentUserName = '';
         currentUserEmail = '';
         authSec.classList.remove('hidden');
