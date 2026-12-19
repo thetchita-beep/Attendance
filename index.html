@@ -727,35 +727,48 @@
     });
 
     async function resolveUserName(user, records = null) {
-      const emailKey = (user.email || '').toLowerCase().trim();
-      const cachedByUid = localStorage.getItem(`att_name_${user.uid}`);
-      const cachedByEmail = emailKey ? localStorage.getItem(`att_name_email_${emailKey}`) : '';
-      const sheetName = await lookupProfileNameFromSheet(user, records);
+  const emailKey = (user.email || '').toLowerCase().trim();
+  const emailPrefix = emailKey ? emailKey.split('@')[0] : '';
+  const cachedByUid = (localStorage.getItem(`att_name_${user.uid}`) || '').trim();
+  const cachedByEmail = (emailKey ? localStorage.getItem(`att_name_email_${emailKey}`) : '').trim();
+  const authDisplayName = (user.displayName || '').trim();
 
-      const resolved =
-        (pendingSignupName && pendingSignupName.trim()) ||
-        FIXED_NAMES[emailKey] ||
-        (user.displayName && user.displayName.trim()) ||
-        (cachedByUid && cachedByUid.trim()) ||
-        (cachedByEmail && cachedByEmail.trim()) ||
-        sheetName ||
-        (user.email ? user.email.split('@')[0] : 'User');
+  // Auth displayName က email prefix နဲ့ တူနေရင် fallback အဖြစ်သာ မှတ်ယူမည်
+  const validAuthName = authDisplayName && authDisplayName !== emailPrefix ? authDisplayName : '';
+  const validCachedName =
+    (cachedByUid && cachedByUid !== emailPrefix ? cachedByUid : '') ||
+    (cachedByEmail && cachedByEmail !== emailPrefix ? cachedByEmail : '');
 
-      pendingSignupName = '';
+  const sheetName = (await lookupProfileNameFromSheet(user, records)).trim();
+  const validSheetName = sheetName && sheetName !== emailPrefix ? sheetName : '';
 
-      if (resolved && resolved !== (user.email ? user.email.split('@')[0] : '')) {
-        localStorage.setItem(`att_name_${user.uid}`, resolved);
-        if (emailKey) localStorage.setItem(`att_name_email_${emailKey}`, resolved);
-        if (!user.displayName || user.displayName.trim() !== resolved) {
-          try { await updateProfile(user, { displayName: resolved }); } catch (_) {}
-        }
-        if (!sheetName) {
-          syncUserProfileToSheet(user, resolved);
-        }
-      }
-      return resolved;
+  const resolved =
+    (pendingSignupName && pendingSignupName.trim()) ||
+    FIXED_NAMES[emailKey] ||
+    validSheetName ||
+    validAuthName ||
+    validCachedName ||
+    authDisplayName ||
+    cachedByUid ||
+    cachedByEmail ||
+    emailPrefix ||
+    'User';
+
+  pendingSignupName = '';
+
+  if (resolved && resolved !== emailPrefix) {
+    localStorage.setItem(`att_name_${user.uid}`, resolved);
+    if (emailKey) localStorage.setItem(`att_name_email_${emailKey}`, resolved);
+    if (user.displayName !== resolved) {
+      try { await updateProfile(user, { displayName: resolved }); } catch (_) {}
     }
-
+    if (!validSheetName) {
+      syncUserProfileToSheet(user, resolved);
+    }
+  }
+  return resolved;
+}
+    
     async function renderAuthenticatedUI(user) {
       stopPolling();
       lastKnownDecisions = {};
