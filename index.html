@@ -337,6 +337,8 @@
 
     let sheetRecords = [];
     let currentUserName = "";
+    let currentUserEmail = "";
+    let pendingSignupName = "";
     let pollTimer = null;
     let lastKnownDecisions = {};
     let busyRequestIds = new Set();
@@ -388,6 +390,44 @@
       }
     }
 
+    async function syncUserProfileToSheet(user, name) {
+      if (!user || !name) return;
+      try {
+        await fetch(GOOGLE_SHEET_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'upsertUserProfile',
+            uid: user.uid,
+            email: (user.email || '').toLowerCase().trim(),
+            name: name.trim()
+          })
+        });
+      } catch (_) {}
+    }
+
+    async function lookupProfileNameFromSheet(user, records) {
+      const emailKey = (user.email || '').toLowerCase().trim();
+      if (Array.isArray(records)) {
+        for (let i = records.length - 1; i >= 0; i--) {
+          const r = records[i];
+          const rUid = String(r.Uid || r.UID || '').trim();
+          const rEmail = String(r.Email || '').toLowerCase().trim();
+          const rName = String(r.Name || '').trim();
+          if (rName && ((user.uid && rUid === user.uid) || (emailKey && rEmail === emailKey))) {
+            return rName;
+          }
+        }
+      }
+      try {
+        const res = await fetch(`${GOOGLE_SHEET_WEBAPP_URL}?action=profile&uid=${encodeURIComponent(user.uid)}&email=${encodeURIComponent(emailKey)}&t=${Date.now()}`);
+        const data = await res.json();
+        if (data && data.name) return String(data.name).trim();
+      } catch (_) {}
+      return '';
+    }
+
     document.getElementById('emailSignupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('signupName').value.trim();
@@ -398,13 +438,17 @@
       const btn = document.getElementById('signupBtn');
       btn.disabled = true;
       btn.textContent = 'Creating...';
+      pendingSignupName = name;
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(cred.user, { displayName: name });
         localStorage.setItem(`att_name_${cred.user.uid}`, name);
+        localStorage.setItem(`att_name_email_${email.toLowerCase()}`, name);
         currentUserName = name;
+        await syncUserProfileToSheet(cred.user, name);
         showAlert('အကောင့်ဖွင့်ပြီး Login ဝင်ပြီးပါပြီ။');
       } catch (err) {
+        pendingSignupName = '';
         showAlert('Sign Up Error: ' + err.message, 'error');
       } finally {
         btn.disabled = false;
@@ -431,7 +475,37 @@
       }
     });
 
-    function renderAuthenticatedUI(user) {
+    async function resolveUserName(user, records = null) {
+      const emailKey = (user.email || '').toLowerCase().trim();
+      const cachedByUid = localStorage.getItem(`att_name_${user.uid}`);
+      const cachedByEmail = emailKey ? localStorage.getItem(`att_name_email_${emailKey}`) : '';
+      const sheetName = await lookupProfileNameFromSheet(user, records);
+
+      const resolved =
+        (pendingSignupName && pendingSignupName.trim()) ||
+        FIXED_NAMES[emailKey] ||
+        (user.displayName && user.displayName.trim()) ||
+        (cachedByUid && cachedByUid.trim()) ||
+        (cachedByEmail && cachedByEmail.trim()) ||
+        sheetName ||
+        (user.email ? user.email.split('@')[0] : 'User');
+
+      pendingSignupName = '';
+
+      if (resolved && resolved !== (user.email ? user.email.split('@')[0] : '')) {
+        localStorage.setItem(`att_name_${user.uid}`, resolved);
+        if (emailKey) localStorage.setItem(`att_name_email_${emailKey}`, resolved);
+        if (!user.displayName || user.displayName.trim() !== resolved) {
+          try { await updateProfile(user, { displayName: resolved }); } catch (_) {}
+        }
+        if (!sheetName) {
+          syncUserProfileToSheet(user, resolved);
+        }
+      }
+      return resolved;
+    }
+
+    async function renderAuthenticatedUI(user) {
       stopPolling();
       lastKnownDecisions = {};
 
@@ -441,12 +515,8 @@
       const logoutBtn = document.getElementById('logoutBtn');
       const roleBadge = document.getElementById('roleBadge');
 
-      const emailKey = (user.email || '').toLowerCase().trim();
-      currentUserName =
-        FIXED_NAMES[emailKey] ||
-        user.displayName ||
-        localStorage.getItem(`att_name_${user.uid}`) ||
-        (user.email ? user.email.split('@')[0] : 'User');
+      currentUserEmail = (user.email || '').toLowerCase().trim();
+      currentUserName = await resolveUserName(user);
 
       authSec.classList.add('hidden');
       logoutBtn.classList.remove('hidden');
@@ -469,7 +539,7 @@
       }
     }
 
-    onAuthStateChanged(auth, (user) => {
+    onAuthStateChanged(auth, async (user) => {
       const authSec = document.getElementById('authSection');
       const userSec = document.getElementById('userSection');
       const officerSec = document.getElementById('officerSection');
@@ -477,9 +547,12 @@
       const roleBadge = document.getElementById('roleBadge');
 
       if (user) {
-        renderAuthenticatedUI(user);
+        try { await user.reload(); } catch (_) {}
+        await renderAuthenticatedUI(auth.currentUser || user);
       } else {
         stopPolling();
+        currentUserName = '';
+        currentUserEmail = '';
         authSec.classList.remove('hidden');
         userSec.classList.add('hidden');
         officerSec.classList.add('hidden');
@@ -521,6 +594,8 @@
       const payload = {
         action: 'create',
         requestId: 'REQ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        uid: auth.currentUser.uid,
+        email: currentUserEmail,
         name: currentUserName,
         phone: (document.getElementById('attPhone')?.value || '').trim(),
         position,
@@ -743,9 +818,14 @@
       try {
         const res = await fetch(`${GOOGLE_SHEET_WEBAPP_URL}?t=${Date.now()}`);
         const all = await res.json();
-        const mine = (Array.isArray(all) ? all : []).filter(
-          r => String(r.Status || '').trim() === 'Leave' && String(r.Name || '').trim() === currentUserName.trim()
-        );
+        const uid = auth.currentUser?.uid || '';
+        const mine = (Array.isArray(all) ? all : []).filter(r => {
+          if (String(r.Status || '').trim() !== 'Leave') return false;
+          const rUid = String(r.Uid || r.UID || '').trim();
+          const rEmail = String(r.Email || '').toLowerCase().trim();
+          const rName = String(r.Name || '').trim();
+          return (uid && rUid === uid) || (currentUserEmail && rEmail === currentUserEmail) || (rName === currentUserName.trim());
+        });
 
         let newlyDecided = [];
         mine.forEach(r => {
