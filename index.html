@@ -196,7 +196,7 @@
         </div>
       </div>
 
-      <!-- Pending Leave Requests Box (တစ်ယောက်ချင်းစီ Approve / Reject) -->
+      <!-- Pending Leave Requests Box -->
       <div class="bg-amber-50 border border-amber-300 rounded-xl p-4">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
           <div class="flex items-center gap-2">
@@ -311,6 +311,7 @@
       getAuth,
       createUserWithEmailAndPassword,
       signInWithEmailAndPassword,
+      updateProfile,
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -326,6 +327,9 @@
     };
 
     const SECURITY_OFFICER_EMAILS = ["inbin.hz2024@gmail.com"];
+    const FIXED_NAMES = {
+      "inbin.hz2024@gmail.com": "Security Officer"
+    };
     const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwJnS6rCyZVB5TKOsp8lWrgdOUHRLXeGiOw64gk07Tb9pzMrOJpCHs3xGk609gB1K6nug/exec";
 
     const app = initializeApp(firebaseConfig);
@@ -359,17 +363,17 @@
     function isSecurityOfficer(email) {
       return SECURITY_OFFICER_EMAILS.map(e => e.toLowerCase().trim()).includes((email || '').toLowerCase().trim());
     }
-    
+
     function isPendingLeave(row) {
-  const status = String(row.Status || '').trim();
-  const approval = String(row.ApprovalStatus || '').trim();
-  return status === 'Leave' && (approval === 'Pending' || approval === '' || approval === '-');
-}
-    
+      const status = String(row.Status || '').trim();
+      const approval = String(row.ApprovalStatus || '').trim();
+      return status === 'Leave' && (approval === 'Pending' || approval === '' || approval === '-');
+    }
+
     function formatDecisionLabel(status) {
-      if (status === 'Approved') return 'ခွင့်ပြုသည်';
-      if (status === 'Rejected') return 'ခွင့်မပြုဘူး';
-      if (status === 'Pending') return 'စောင့်ဆိုင်းဆဲ (Pending)';
+      if (status === 'Approved') return 'တရားဝင် ခွင့်ပြုပြီး';
+      if (status === 'Rejected') return 'ခွင့်မပြု (တရားမဝင်)';
+      if (status === 'Pending') return 'အတည်ပြုရန် စောင့်ဆိုင်းဆဲ';
       return status || '-';
     }
 
@@ -396,7 +400,9 @@
       btn.textContent = 'Creating...';
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(cred.user, { displayName: name });
         localStorage.setItem(`att_name_${cred.user.uid}`, name);
+        currentUserName = name;
         showAlert('အကောင့်ဖွင့်ပြီး Login ဝင်ပြီးပါပြီ။');
       } catch (err) {
         showAlert('Sign Up Error: ' + err.message, 'error');
@@ -435,7 +441,13 @@
       const logoutBtn = document.getElementById('logoutBtn');
       const roleBadge = document.getElementById('roleBadge');
 
-      currentUserName = localStorage.getItem(`att_name_${user.uid}`) || user.email.split('@')[0];
+      const emailKey = (user.email || '').toLowerCase().trim();
+      currentUserName =
+        FIXED_NAMES[emailKey] ||
+        user.displayName ||
+        localStorage.getItem(`att_name_${user.uid}`) ||
+        (user.email ? user.email.split('@')[0] : 'User');
+
       authSec.classList.add('hidden');
       logoutBtn.classList.remove('hidden');
       roleBadge.classList.remove('hidden');
@@ -518,7 +530,8 @@
         status,
         leaveType,
         leaveReason,
-        approvalStatus
+        approvalStatus,
+        officialLeave: status === 'Leave' ? 'NO' : 'YES'
       };
 
       const btn = document.getElementById('submitAttBtn');
@@ -535,7 +548,7 @@
 
         showAlert(
           status === 'Leave'
-            ? 'ခွင့်တင်ချက်ကို Security Officer ထံ ပို့ပြီးပါပြီ (စောင့်ဆိုင်းဆဲ)။'
+            ? 'ခွင့်တင်ချက်ကို Security Officer ထံ ပို့ပြီးပါပြီ (Approve ရမှ တရားဝင်ဖြစ်မည်)။'
             : `Attendance (${status}) ကို သိမ်းဆည်းပြီးပါပြီ။`
         );
 
@@ -607,9 +620,7 @@
       const badge = document.getElementById('pendingCountBadge');
       const records = Array.isArray(sheetRecords) ? sheetRecords : [];
 
-      const pending = records.filter(
-        r => String(r.Status || '').trim() === 'Leave' && String(r.ApprovalStatus || '').trim() === 'Pending'
-      );
+      const pending = records.filter(isPendingLeave);
 
       badge.textContent = String(pending.length);
       tbody.innerHTML = '';
@@ -664,7 +675,7 @@
           td.className = 'px-3 py-2';
           if (c === 'ApprovalStatus') {
             const val = row[c] || '';
-            if (val === 'Pending') td.className += ' text-amber-600 font-bold';
+            if (isPendingLeave(row)) td.className += ' text-amber-600 font-bold';
             else if (val === 'Approved') td.className += ' text-emerald-600 font-bold';
             else if (val === 'Rejected') td.className += ' text-red-600 font-bold';
             td.textContent = formatDecisionLabel(val);
@@ -676,7 +687,7 @@
 
         const actionTd = document.createElement('td');
         actionTd.className = 'px-3 py-2 text-center';
-        if (String(row.Status || '').trim() === 'Leave' && String(row.ApprovalStatus || '').trim() === 'Pending') {
+        if (isPendingLeave(row)) {
           actionTd.appendChild(createActionButtons(row));
         } else {
           actionTd.textContent = '-';
@@ -705,12 +716,13 @@
             time: row.Time || '',
             leaveType: row.LeaveType || '',
             approvalStatus: decision,
+            officialLeave: decision === 'Approved' ? 'YES' : 'NO',
             approvedBy: currentUserName
           })
         });
 
-        // Optimistic UI update so the row moves out immediately
         row.ApprovalStatus = decision;
+        row.OfficialLeave = decision === 'Approved' ? 'YES' : 'NO';
         row.ApprovedBy = currentUserName;
 
         showAlert(`${row.Name || 'ဝန်ထမ်း'} ၏ ခွင့်တင်ချက်ကို "${formatDecisionLabel(decision)}" အဖြစ် သတ်မှတ်ပြီးပါပြီ။`);
@@ -740,7 +752,7 @@
           const key = getRowKey(r);
           const prev = lastKnownDecisions[key];
           const curr = r.ApprovalStatus;
-          if (prev === 'Pending' && (curr === 'Approved' || curr === 'Rejected')) {
+          if ((prev === 'Pending' || !prev) && (curr === 'Approved' || curr === 'Rejected')) {
             newlyDecided.push({ date: r.Date, decision: formatDecisionLabel(curr) });
           }
           lastKnownDecisions[key] = curr;
@@ -748,7 +760,7 @@
 
         const approvedCount = mine.filter(r => r.ApprovalStatus === 'Approved').length;
         const rejectedCount = mine.filter(r => r.ApprovalStatus === 'Rejected').length;
-        const pendingCount = mine.filter(r => r.ApprovalStatus === 'Pending').length;
+        const pendingCount = mine.filter(isPendingLeave).length;
 
         if (mine.length > 0) {
           badge.classList.remove('hidden');
@@ -798,7 +810,7 @@
       if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
         return showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
       }
-      const headers = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'LeaveReason', 'ApprovalStatus', 'ApprovedBy'];
+      const headers = ['Name', 'Position', 'Location', 'Date', 'Time', 'Status', 'LeaveType', 'LeaveReason', 'ApprovalStatus', 'OfficialLeave', 'ApprovedBy'];
       const rows = [headers.join(',')];
       sheetRecords.forEach(r => {
         rows.push(headers.map(h => `"${(r[h] ?? '').toString().replace(/"/g, '""')}"`).join(','));
