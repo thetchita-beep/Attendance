@@ -67,39 +67,4 @@
         <p class="text-sm text-gray-600">
           Logged in as: <span id="userNameDisplay" class="font-bold text-slate-800"></span>
         </p>
-        <div class="flex items-center gap-2">
-          <span id="leaveNotifyBadge" class="hidden text-xs px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-800"></span>
-          <button type="button" onclick="loadMyRequests(true)" class="text-sm bg-slate-200 hover:bg-slate-300 px-3 py-1 rounded">
-            My Leave Status
-          </button>
-        </div>
-      </div>
-
-      <form id="attendanceForm" class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700">Position (ရာထူး)</label>
-            <select id="position" required onchange="toggleCustomInput('position', 'customPosition')" class="w-full mt-1 p-2 border rounded-md bg-white">
-              <option value="">-- ရွေးချယ်ပါ --</option>
-              <option value="Security Officer">Security Officer</option>
-              <option value="Supervisor">Supervisor</option>
-              <option value="Assistant Security Supervisor">Assistant Security Supervisor</option>
-              <option value="Security">Security</option>
-              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
-            </select>
-            <input type="text" id="customPosition" placeholder="ရာထူးအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
-            <select id="location" required onchange="toggleCustomInput('location', 'customLocation')" class="w-full mt-1 p-2 border rounded-md bg-white">
-              <option value="">-- ရွေးချယ်ပါ --</option>
-              <option value="Sector-1A">Sector-1A</option>
-              <option value="Sector-2">Sector-2</option>
-              <option value="Sector-3">Sector-3</option>
-              <option value="CCTV">CCTV</option>
-              <option value="TM">TM</option>
-              <option value="Gym">Gym</option>
-              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
-            </select>
-            <input type="text" id="customLocation" placeholder="နေရာအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border
+        <div class="flex items
