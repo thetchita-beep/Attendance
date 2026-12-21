@@ -67,4 +67,231 @@
         <p class="text-sm text-gray-600">
           Logged in as: <span id="userNameDisplay" class="font-bold text-slate-800"></span>
         </p>
-        <div class="flex items
+        <div class="flex items-center gap-2">
+          <span id="leaveNotifyBadge" class="hidden text-xs px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-800"></span>
+          <button type="button" onclick="loadMyRequests(true)" class="text-sm bg-slate-200 hover:bg-slate-300 px-3 py-1 rounded">
+            My Leave Status
+          </button>
+        </div>
+      </div>
+
+      <form id="attendanceForm" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Position (ရာထူး)</label>
+            <select id="position" required onchange="toggleCustomInput('position', 'customPosition')" class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Security Officer">Security Officer</option>
+              <option value="Supervisor">Supervisor</option>
+              <option value="Assistant Security Supervisor">Assistant Security Supervisor</option>
+              <option value="Security">Security</option>
+              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+            </select>
+            <input type="text" id="customPosition" placeholder="ရာထူးအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
+            <select id="location" required onchange="toggleCustomInput('location', 'customLocation')" class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Sector-1A">Sector-1A</option>
+              <option value="Sector-2">Sector-2</option>
+              <option value="Sector-3">Sector-3</option>
+              <option value="CCTV">CCTV</option>
+              <option value="TM">TM</option>
+              <option value="Gym">Gym</option>
+              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+            </select>
+            <input type="text" id="customLocation" placeholder="နေရာအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Phone (Optional)</label>
+            <input type="tel" id="attPhone" class="w-full mt-1 p-2 border rounded-md" placeholder="09XXXXXXXXX">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Date (ရက်စွဲ)</label>
+            <input type="date" id="attDate" required class="w-full mt-1 p-2 border rounded-md">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Time (အချိန်)</label>
+            <input type="time" id="attTime" required class="w-full mt-1 p-2 border rounded-md">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Attendance Type</label>
+          <div class="grid grid-cols-3 gap-3">
+            <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-green-50 has-[:checked]:bg-green-100 has-[:checked]:border-green-600">
+              <input type="radio" name="status" value="In Time" checked onchange="toggleLeaveBox()" class="mr-2"> In Time
+            </label>
+            <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-orange-50 has-[:checked]:bg-orange-100 has-[:checked]:border-orange-600">
+              <input type="radio" name="status" value="Out Time" onchange="toggleLeaveBox()" class="mr-2"> Out Time
+            </label>
+            <label class="flex items-center justify-center p-2 border rounded-md cursor-pointer hover:bg-red-50 has-[:checked]:bg-red-100 has-[:checked]:border-red-600">
+              <input type="radio" name="status" value="Leave" onchange="toggleLeaveBox()" class="mr-2"> Leave
+            </label>
+          </div>
+        </div>
+
+        <div id="leaveBox" class="hidden p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
+          <p class="text-sm font-semibold text-amber-900">ခွင့်တင်ရန် (Security Officer ထံ Request ပို့မည်)</p>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">ခွင့်အမျိုးအစား (Leave Type)</label>
+            <select id="leaveType" onchange="toggleCustomInput('leaveType', 'customLeaveType')" class="w-full mt-1 p-2 border rounded-md bg-white">
+              <option value="">-- ရွေးချယ်ပါ --</option>
+              <option value="Casual Leave">Casual Leave (ရှောင်တခင်ခွင့်)</option>
+              <option value="Medical Leave">Medical Leave (ဆေးခွင့်)</option>
+              <option value="Annual Leave">Annual Leave (နှစ်စဉ်ခွင့်)</option>
+              <option value="Emergency Leave">Emergency Leave (အရေးပေါ်ခွင့်)</option>
+              <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
+            </select>
+            <input type="text" id="customLeaveType" placeholder="ခွင့်အမျိုးအစား ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md bg-white">
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-sm font-medium text-gray-700">ဘယ်ရက်မှ (Start Date)</label>
+              <input type="date" id="leaveStartDate" onchange="calculateLeaveDays()" class="w-full mt-1 p-2 border rounded-md bg-white">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">ဘယ်ရက်အထိ (End Date)</label>
+              <input type="date" id="leaveEndDate" onchange="calculateLeaveDays()" class="w-full mt-1 p-2 border rounded-md bg-white">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700">ခွင့်ရက်ပေါင်း (Days)</label>
+              <input type="text" id="leaveDaysDisplay" readonly class="w-full mt-1 p-2 border rounded-md bg-slate-100 font-semibold text-slate-800" value="0 ရက်">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700">အကြောင်းပြချက် (Reason)</label>
+            <input type="text" id="leaveReason" class="w-full mt-1 p-2 border rounded-md bg-white" placeholder="ဥပမာ - ဆေးခန်းပြရန်">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">ပုံ Upload (ဥပမာ - ဆေးစာရွက်ပို့ပေးရန်)</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-2 bg-white border border-amber-300 hover:bg-amber-100 text-amber-950 text-xs font-semibold px-3 py-2 rounded-md cursor-pointer">
+                <span>📎 ပုံရွေးရန် (Upload Photo)</span>
+                <input type="file" id="leaveProofInput" accept="image/*" onchange="handleLeaveProofChange(event)" class="hidden">
+              </label>
+              <button type="button" id="clearProofBtn" onclick="clearLeaveProof()" class="hidden text-xs bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1.5 rounded">
+                ပုံဖြုတ်ရန်
+              </button>
+              <span id="leaveProofName" class="text-xs text-gray-600">ပုံမရွေးရသေးပါ</span>
+            </div>
+            <div id="leaveProofPreviewWrap" class="hidden mt-2">
+              <img id="leaveProofPreview" src="" alt="Leave Proof Preview" class="max-h-40 rounded border bg-white p-1">
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="submitAttBtn" class="w-full bg-slate-800 text-white py-2.5 rounded-md font-semibold hover:bg-slate-700">
+          Submit Attendance
+        </button>
+      </form>
+
+      <!-- User's own leave status table -->
+      <div id="myRequestsWrap" class="mt-6">
+        <h3 class="text-sm font-bold text-slate-700 mb-2">My Leave Requests (Officer ဆုံးဖြတ်ချက်)</h3>
+        <div class="overflow-x-auto border rounded-lg">
+          <table class="w-full text-xs text-left text-gray-600">
+            <thead class="bg-slate-100 text-gray-800 uppercase">
+              <tr>
+                <th class="px-3 py-2">Date Range</th>
+                <th class="px-3 py-2">Days</th>
+                <th class="px-3 py-2">Leave Type</th>
+                <th class="px-3 py-2">Reason</th>
+                <th class="px-3 py-2">Photo</th>
+                <th class="px-3 py-2">အခြေအနေ</th>
+                <th class="px-3 py-2">စစ်ဆေးသူ</th>
+              </tr>
+            </thead>
+            <tbody id="myRequestsBody">
+              <tr><td colspan="7" class="text-center py-3">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. SECURITY OFFICER / ADMIN DASHBOARD -->
+    <div id="officerSection" class="hidden p-6 space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Security Officer Dashboard</h2>
+          <p class="text-xs text-gray-500">Logged in as: <span id="officerNameDisplay" class="font-semibold"></span></p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="toggleCategoriesPanel()" class="bg-indigo-600 text-white text-sm px-3 py-1.5 rounded hover:bg-indigo-700">
+            📊 Categories
+          </button>
+          <button onclick="loadSheetData()" class="bg-blue-600 text-white text-sm px-3 py-1.5 rounded hover:bg-blue-700">Refresh</button>
+          <button onclick="exportToCSV()" class="bg-emerald-600 text-white text-sm px-3 py-1.5 rounded hover:bg-emerald-700">Export CSV</button>
+        </div>
+      </div>
+
+      <!-- Categories Summary Panel -->
+      <div id="categoriesPanel" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-indigo-950">📊 Categories Summary (Attendances & Leave စုစုပေါင်း)</h3>
+            <p class="text-xs text-indigo-700">တစ်လချင်းစီ သို့မဟုတ် တစ်ရက်ချင်းစီအလိုက် မှတ်တမ်းစုစုပေါင်း</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-lg bg-white border border-indigo-200 p-0.5">
+              <button type="button" id="catModeMonthBtn" onclick="setCategoryMode('month')" class="px-3 py-1 text-xs font-semibold rounded-md bg-indigo-600 text-white">
+                တစ်လချင်းစီ
+              </button>
+              <button type="button" id="catModeDayBtn" onclick="setCategoryMode('day')" class="px-3 py-1 text-xs font-semibold rounded-md text-indigo-800 hover:bg-indigo-50">
+                တစ်ရက်ချင်းစီ
+              </button>
+            </div>
+            <input type="month" id="categoryMonthFilter" onchange="renderCategoriesSummary()" class="text-xs border rounded-md px-2 py-1.5 bg-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="bg-white border border-indigo-100 rounded-lg p-3">
+            <p class="text-[11px] text-gray-500">Total Records</p>
+            <p id="catTotalRecords" class="text-xl font-bold text-slate-800">0</p>
+          </div>
+          <div class="bg-white border border-emerald-100 rounded-lg p-3">
+            <p class="text-[11px] text-gray-500">In Time</p>
+            <p id="catTotalIn" class="text-xl font-bold text-emerald-700">0</p>
+          </div>
+          <div class="bg-white border border-orange-100 rounded-lg p-3">
+            <p class="text-[11px] text-gray-500">Out Time</p>
+            <p id="catTotalOut" class="text-xl font-bold text-orange-700">0</p>
+          </div>
+          <div class="bg-white border border-rose-100 rounded-lg p-3">
+            <p class="text-[11px] text-gray-500">Leave (Approved / All)</p>
+            <p id="catTotalLeave" class="text-xl font-bold text-rose-700">0</p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto bg-white border border-indigo-200 rounded-lg">
+          <table class="w-full text-xs text-left text-gray-700">
+            <thead class="bg-indigo-100 text-indigo-950 uppercase">
+              <tr>
+                <th id="categoryPeriodHeader" class="px-3 py-2">Month</th>
+                <th class="px-3 py-2 text-right">In Time</th>
+                <th class="px-3 py-2 text-right">Out Time</th>
+                <th class="px-3 py-2 text-right">Attendance Total</th>
+                <th class="px-3 py-2 text-right">Leave Total</th>
+                <th class="px-3 py-2 text-right">Approved Leave</th>
+                <th class="px-3 py-2 text-right">Pending Leave</th>
+              </tr>
+            </thead>
+            <tbody id="categoriesTableBody">
+              <tr><td colspan="7" class="text-center py-4 text-gray-500">No data</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pending Leave Requests Box -->
+      <div class="bg-amber-50 border border-
