@@ -115,14 +115,17 @@
             <input type="tel" id="attPhone" class="w-full mt-1 p-2 border rounded-md" placeholder="09XXXXXXXXX">
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700">Date (ရက်စွဲ)</label>
-            <input type="date" id="attDate" required class="w-full mt-1 p-2 border rounded-md">
+            <label class="block text-sm font-medium text-gray-700">Date (ရက်စွဲ - MMT)</label>
+            <input type="date" id="attDate" required readonly class="w-full mt-1 p-2 border rounded-md bg-slate-100 text-slate-700 cursor-not-allowed">
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700">Time (အချိန်)</label>
-            <input type="time" id="attTime" required class="w-full mt-1 p-2 border rounded-md">
+            <label class="block text-sm font-medium text-gray-700">Time (မြန်မာစံတော်ချိန်)</label>
+            <input type="time" id="attTime" required readonly class="w-full mt-1 p-2 border rounded-md bg-slate-100 text-slate-700 cursor-not-allowed">
           </div>
         </div>
+        <p id="mmtClockNote" class="text-xs text-slate-500">
+          ⏱️ In Time / Out Time အတွက် Submit နှိပ်သည့်အချိန်ရှိ မြန်မာစံတော်ချိန် (Asia/Yangon, UTC+06:30) ကို အလိုအလျောက် မှတ်တမ်းတင်ပါမည်။
+        </p>
 
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">Attendance Type</label>
@@ -378,6 +381,43 @@
 
   <script>
     (function() {
+      // Myanmar Standard Time (Asia/Yangon, UTC+06:30) helper
+      window.getMyanmarDateTime = function(date = new Date()) {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Yangon',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).formatToParts(date);
+        const map = {};
+        for (const p of parts) {
+          if (p.type !== 'literal') map[p.type] = p.value;
+        }
+        const hour = map.hour === '24' ? '00' : map.hour;
+        return {
+          date: `${map.year}-${map.month}-${map.day}`,
+          time: `${hour}:${map.minute}`,
+          timeWithSeconds: `${hour}:${map.minute}:${map.second}`,
+          month: `${map.year}-${map.month}`
+        };
+      };
+
+      window.syncMyanmarClockFields = function() {
+        const checked = document.querySelector('input[name="status"]:checked');
+        const isLeave = checked ? checked.value === 'Leave' : false;
+        const mmt = window.getMyanmarDateTime();
+        const dateEl = document.getElementById('attDate');
+        const timeEl = document.getElementById('attTime');
+        if (!isLeave && dateEl && timeEl) {
+          dateEl.value = mmt.date;
+          timeEl.value = mmt.time;
+        }
+      };
+
       function switchAuthTab(tab) {
         const loginForm = document.getElementById('emailLoginForm');
         const signupForm = document.getElementById('emailSignupForm');
@@ -421,13 +461,34 @@
         const isLeave = checked ? checked.value === 'Leave' : false;
         document.getElementById('leaveBox')?.classList.toggle('hidden', !isLeave);
 
-        const attDate = document.getElementById('attDate')?.value || '';
-        const startEl = document.getElementById('leaveStartDate');
-        const endEl = document.getElementById('leaveEndDate');
-        if (isLeave && startEl && endEl) {
-          if (!startEl.value && attDate) startEl.value = attDate;
-          if (!endEl.value && startEl.value) endEl.value = startEl.value;
-          window.calculateLeaveDays();
+        const dateEl = document.getElementById('attDate');
+        const timeEl = document.getElementById('attTime');
+        const noteEl = document.getElementById('mmtClockNote');
+        if (dateEl && timeEl) {
+          dateEl.readOnly = !isLeave;
+          timeEl.readOnly = !isLeave;
+          dateEl.classList.toggle('bg-slate-100', !isLeave);
+          dateEl.classList.toggle('cursor-not-allowed', !isLeave);
+          timeEl.classList.toggle('bg-slate-100', !isLeave);
+          timeEl.classList.toggle('cursor-not-allowed', !isLeave);
+          dateEl.classList.toggle('bg-white', isLeave);
+          timeEl.classList.toggle('bg-white', isLeave);
+        }
+        if (noteEl) {
+          noteEl.classList.toggle('hidden', isLeave);
+        }
+
+        if (!isLeave) {
+          window.syncMyanmarClockFields();
+        } else {
+          const attDate = dateEl?.value || window.getMyanmarDateTime().date;
+          const startEl = document.getElementById('leaveStartDate');
+          const endEl = document.getElementById('leaveEndDate');
+          if (startEl && endEl) {
+            if (!startEl.value && attDate) startEl.value = attDate;
+            if (!endEl.value && startEl.value) endEl.value = startEl.value;
+            window.calculateLeaveDays();
+          }
         }
       };
 
@@ -463,6 +524,8 @@
         document.getElementById('photoModal').classList.add('hidden');
         document.getElementById('photoModalImg').src = '';
       };
+
+      setInterval(() => window.syncMyanmarClockFields(), 1000);
     })();
   </script>
 
@@ -517,7 +580,6 @@
       dataUrl: ''
     };
 
-    // Null-safe trim helper to prevent "Cannot read properties of null (reading 'trim')"
     function safeTrim(val) {
       return val == null ? '' : String(val).trim();
     }
@@ -527,10 +589,7 @@
     }
 
     function getLocalDateString(date = new Date()) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+      return window.getMyanmarDateTime(date).date;
     }
 
     function normalizeDateStr(val) {
@@ -550,10 +609,10 @@
       return m ? m[1] : s;
     }
 
-    const now = new Date();
-    document.getElementById('attDate').value = getLocalDateString(now);
-    document.getElementById('attTime').value = now.toTimeString().slice(0, 5);
-    document.getElementById('categoryMonthFilter').value = getLocalDateString(now).slice(0, 7);
+    const mmtNow = window.getMyanmarDateTime();
+    document.getElementById('attDate').value = mmtNow.date;
+    document.getElementById('attTime').value = mmtNow.time;
+    document.getElementById('categoryMonthFilter').value = mmtNow.month;
 
     function showAlert(message, type = 'success') {
       const box = document.getElementById('alertBox');
@@ -877,6 +936,7 @@
       } else {
         const el = document.getElementById('userNameDisplay');
         if (el) el.textContent = currentUserName;
+        window.syncMyanmarClockFields();
         window.loadMyRequests(false);
         pollTimer = setInterval(() => window.loadMyRequests(false), 30000);
       }
@@ -1042,6 +1102,10 @@
       const position = posSelect === 'Other' ? safeTrim(document.getElementById('customPosition')?.value) : posSelect;
       const location = locSelect === 'Other' ? safeTrim(document.getElementById('customLocation')?.value) : locSelect;
 
+      const submitMmt = window.getMyanmarDateTime();
+      let attDateVal = submitMmt.date;
+      let attTimeVal = submitMmt.time;
+
       let leaveType = '';
       let leaveReason = '';
       let leaveStartDate = '';
@@ -1050,16 +1114,22 @@
       let approvalStatus = 'Auto Approved';
 
       if (status === 'Leave') {
+        attDateVal = document.getElementById('attDate').value || submitMmt.date;
+        attTimeVal = document.getElementById('attTime').value || submitMmt.time;
+
         const ltSelect = document.getElementById('leaveType').value;
         leaveType = ltSelect === 'Other' ? safeTrim(document.getElementById('customLeaveType')?.value) : ltSelect;
         leaveReason = safeTrim(document.getElementById('leaveReason')?.value);
-        leaveStartDate = document.getElementById('leaveStartDate').value || document.getElementById('attDate').value;
+        leaveStartDate = document.getElementById('leaveStartDate').value || attDateVal;
         leaveEndDate = document.getElementById('leaveEndDate').value || leaveStartDate;
         leaveDays = window.calculateLeaveDays();
         approvalStatus = 'Pending';
 
         if (!leaveType) return showAlert('ခွင့်အမျိုးအစား ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
         if (leaveDays <= 0) return showAlert('ခွင့်ရက် (ဘယ်ရက်မှ ဘယ်ရက်အထိ) ကို မှန်ကန်စွာ ထည့်ပါ။', 'error');
+      } else {
+        document.getElementById('attDate').value = attDateVal;
+        document.getElementById('attTime').value = attTimeVal;
       }
 
       if (!position || !location) return showAlert('Position နှင့် Location ကို ပြည့်စုံစွာ ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
@@ -1073,8 +1143,8 @@
         phone: safeTrim(document.getElementById('attPhone')?.value),
         position,
         location,
-        date: document.getElementById('attDate').value,
-        time: document.getElementById('attTime').value,
+        date: attDateVal,
+        time: attTimeVal,
         status,
         leaveType,
         leaveStartDate,
@@ -1105,7 +1175,7 @@
         showAlert(
           status === 'Leave'
             ? `ခွင့်တင်ချက် (${leaveDays} ရက်) ကို Security Officer ထံ ပို့ပြီးပါပြီ။`
-            : `Attendance (${status}) ကို သိမ်းဆည်းပြီးပါပြီ။`
+            : `Attendance (${status}) ကို မြန်မာစံတော်ချိန် ${attDateVal} ${attTimeVal} ဖြင့် သိမ်းဆည်းပြီးပါပြီ။`
         );
 
         document.getElementById('position').value = '';
