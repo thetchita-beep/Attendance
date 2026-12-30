@@ -95,7 +95,7 @@
 
           <div>
             <label class="block text-sm font-medium text-gray-700">Location (နေရာ)</label>
-            <select id="location" required onchange="toggleCustomInput('location', 'customLocation')" class="w-full mt-1 p-2 border rounded-md bg-white">
+            <select id="location" required onchange="onLocationSelectChange()" class="w-full mt-1 p-2 border rounded-md bg-white">
               <option value="">-- ရွေးချယ်ပါ --</option>
               <option value="Sector-1A">Sector-1A</option>
               <option value="Sector-2">Sector-2</option>
@@ -106,6 +106,12 @@
               <option value="Other">Other (ကိုယ်တိုင်ရိုက်ထည့်ရန်)</option>
             </select>
             <input type="text" id="customLocation" placeholder="နေရာအမည် ရိုက်ထည့်ပါ..." class="hidden w-full mt-2 p-2 border rounded-md">
+            <div class="flex items-center justify-between gap-2 mt-1.5">
+              <p id="geoStatusNote" class="text-xs text-slate-600">📍 Location ရွေးပြီး GPS စစ်ဆေးပါမည်။</p>
+              <button type="button" onclick="refreshGeoCheck(true)" class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-0.5 rounded shrink-0">
+                GPS စစ်ရန်
+              </button>
+            </div>
           </div>
         </div>
 
@@ -124,7 +130,7 @@
           </div>
         </div>
         <p id="mmtClockNote" class="text-xs text-slate-500">
-          ⏱️ In Time / Out Time အတွက် Submit နှိပ်သည့်အချိန်ရှိ မြန်မာစံတော်ချိန် (Asia/Yangon, UTC+06:30) ကို အလိုအလျောက် မှတ်တမ်းတင်ပါမည်။
+          ⏱️ In Time / Out Time အတွက် Submit နှိပ်သည့်အချိန်ရှိ မြန်မာစံတော်ချိန် (Asia/Yangon, UTC+06:30) ကို အလိုအလျောက် မှတ်တမ်းတင်ပါမည်။ တစ်ရက်လျှင် In Time ၁ ကြိမ်၊ Out Time ၁ ကြိမ်သာ ရပါမည်။
         </p>
 
         <div>
@@ -381,6 +387,125 @@
 
   <script>
     (function() {
+      // Admin-defined Geofence Locations (replace lat/lng with real site coordinates)
+      window.ADMIN_LOCATIONS = {
+        "Sector-1A": { lat: 16.8409, lng: 96.1735, radiusMeters: 150 },
+        "Sector-2":  { lat: 16.8409, lng: 96.1735, radiusMeters: 150 },
+        "Sector-3":  { lat: 16.8409, lng: 96.1735, radiusMeters: 150 },
+        "CCTV":      { lat: 16.8409, lng: 96.1735, radiusMeters: 100 },
+        "TM":        { lat: 16.8409, lng: 96.1735, radiusMeters: 150 },
+        "Gym":       { lat: 16.8409, lng: 96.1735, radiusMeters: 100 }
+      };
+
+      window.calculateDistanceMeters = function(lat1, lng1, lat2, lng2) {
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const R = 6371000;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+          Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+      };
+
+      window.getCurrentPositionAsync = function() {
+        return new Promise((resolve, reject) => {
+          if (!navigator.geolocation) {
+            return reject(new Error('ဤ Browser တွင် GPS/Location မရရှိပါ။'));
+          }
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolve({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: pos.coords.accuracy
+            }),
+            (err) => {
+              if (err.code === 1) reject(new Error('Location Permission ပိတ်ထားပါသည်။ Allow ပေးပါ။'));
+              else if (err.code === 2) reject(new Error('GPS Signal မရရှိပါ။'));
+              else reject(new Error('GPS စစ်ဆေးချိန် ကျော်လွန်သွားပါသည်။'));
+            },
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+          );
+        });
+      };
+
+      window.verifyAdminLocationGeofence = async function(locationName, status) {
+        if (status === 'Leave') {
+          return { ok: true, coords: null, distanceMeters: null };
+        }
+        const zone = window.ADMIN_LOCATIONS[locationName];
+        if (!zone) {
+          return {
+            ok: false,
+            message: `In Time / Out Time အတွက် Admin သတ်မှတ်ထားသော Location မဟုတ်ပါ (${locationName || 'Other'})။`
+          };
+        }
+        const coords = await window.getCurrentPositionAsync();
+        const dist = window.calculateDistanceMeters(coords.lat, coords.lng, zone.lat, zone.lng);
+        const allowed = zone.radiusMeters || 150;
+        if (dist > allowed) {
+          return {
+            ok: false,
+            message: `${locationName} ၏ သတ်မှတ်ဧရိယာ (${allowed}m) အတွင်း မရှိပါ။ လက်ရှိအကွာအဝေး: ${Math.round(dist)}m`
+          };
+        }
+        return { ok: true, coords, distanceMeters: Math.round(dist) };
+      };
+
+      window.refreshGeoCheck = async function(showMessage = false) {
+        const note = document.getElementById('geoStatusNote');
+        const locSelect = document.getElementById('location')?.value || '';
+        const status = document.querySelector('input[name="status"]:checked')?.value || 'In Time';
+        if (!note) return;
+
+        if (status === 'Leave') {
+          note.textContent = 'ℹ️ Leave အတွက် GPS Geofence မလိုအပ်ပါ။';
+          note.className = 'text-xs text-slate-600';
+          return;
+        }
+        if (!locSelect) {
+          note.textContent = '📍 Location ရွေးပြီး GPS စစ်ဆေးပါမည်။';
+          note.className = 'text-xs text-slate-600';
+          return;
+        }
+        const zone = window.ADMIN_LOCATIONS[locSelect];
+        if (!zone) {
+          note.textContent = '⛔ In Time / Out Time အတွက် Admin Location မဟုတ်ပါ (Other မရပါ)။';
+          note.className = 'text-xs text-red-600 font-semibold';
+          return;
+        }
+
+        note.textContent = '⏳ GPS နေရာ စစ်ဆေးနေပါသည်...';
+        note.className = 'text-xs text-amber-700';
+
+        try {
+          const res = await window.verifyAdminLocationGeofence(locSelect, status);
+          if (res.ok) {
+            note.textContent = `✅ ${locSelect} အတွင်း ရောက်ရှိပါသည် (${res.distanceMeters}m / ${zone.radiusMeters}m)`;
+            note.className = 'text-xs text-emerald-700 font-semibold';
+          } else {
+            note.textContent = `⛔ ${res.message}`;
+            note.className = 'text-xs text-red-600 font-semibold';
+            if (showMessage && typeof window.__showAppAlert === 'function') {
+              window.__showAppAlert(res.message, 'error');
+            }
+          }
+        } catch (err) {
+          note.textContent = `⚠️ ${err?.message || err}`;
+          note.className = 'text-xs text-red-600';
+          if (showMessage && typeof window.__showAppAlert === 'function') {
+            window.__showAppAlert(err?.message || String(err), 'error');
+          }
+        }
+      };
+
+      window.onLocationSelectChange = function() {
+        window.toggleCustomInput('location', 'customLocation');
+        window.refreshGeoCheck(false);
+      };
+
       // Myanmar Standard Time (Asia/Yangon, UTC+06:30) helper
       window.getMyanmarDateTime = function(date = new Date()) {
         const parts = new Intl.DateTimeFormat('en-GB', {
@@ -490,6 +615,7 @@
             window.calculateLeaveDays();
           }
         }
+        window.refreshGeoCheck(false);
       };
 
       window.calculateLeaveDays = function() {
@@ -622,6 +748,7 @@
       box.classList.remove('hidden');
       setTimeout(() => box.classList.add('hidden'), 6000);
     }
+    window.__showAppAlert = showAlert;
 
     async function fetchSheetJson(url) {
       const controller = new AbortController();
@@ -633,6 +760,60 @@
       } finally {
         clearTimeout(timer);
       }
+    }
+
+    function isSameUserRecord(row, uid, emailKey, cleanName) {
+      const rUid = safeTrim(row?.Uid ?? row?.UID);
+      const rEmail = normalizeAuthEmail(row?.Email);
+      const rName = safeTrim(row?.Name);
+      return (uid && rUid === uid) || (emailKey && rEmail === emailKey) || (cleanName && rName === cleanName);
+    }
+
+    function getLocalDailyStampKey(uid, emailKey, dateStr, status) {
+      const actor = uid || emailKey || safeTrim(currentUserName);
+      return `att_once_${actor}_${dateStr}_${status}`;
+    }
+
+    function hasLocalDailyRecord(uid, emailKey, dateStr, status) {
+      try {
+        return localStorage.getItem(getLocalDailyStampKey(uid, emailKey, dateStr, status)) === '1';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function markLocalDailyRecord(uid, emailKey, dateStr, status) {
+      try {
+        localStorage.setItem(getLocalDailyStampKey(uid, emailKey, dateStr, status), '1');
+      } catch (_) {}
+    }
+
+    async function hasAlreadyStampedToday(status, dateStr) {
+      if (status !== 'In Time' && status !== 'Out Time') return false;
+      const uid = safeTrim(auth.currentUser?.uid);
+      const emailKey = normalizeAuthEmail(auth.currentUser?.email || currentUserEmail);
+      const cleanName = safeTrim(currentUserName);
+
+      if (hasLocalDailyRecord(uid, emailKey, dateStr, status)) {
+        return true;
+      }
+
+      let records = Array.isArray(sheetRecords) ? sheetRecords : [];
+      try {
+        const fresh = await fetchSheetJson(`${GOOGLE_SHEET_WEBAPP_URL}?t=${Date.now()}`);
+        if (Array.isArray(fresh)) {
+          records = fresh;
+          sheetRecords = fresh;
+        }
+      } catch (_) {}
+
+      return records.some((r) => {
+        const rStatus = safeTrim(r?.Status);
+        if (rStatus !== status) return false;
+        const rDate = normalizeDateStr(r?.Date);
+        if (rDate !== dateStr) return false;
+        return isSameUserRecord(r, uid, emailKey, cleanName);
+      });
     }
 
     function isSecurityOfficer(email) {
@@ -819,34 +1000,22 @@
       const raw = String(err?.message || err || '');
 
       if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        return 'Email သို့မဟုတ် Password မှားနေပါသည် (သို့) ဤ Account မရှိသေးပါ။ ဖုန်းအသစ်တွင် စာလုံးကြီး/Space မပါအောင် စစ်ဆေးပါ။';
+        return 'Email သို့မဟုတ် Password မှားနေပါသည် (သို့) ဤ Account မရှိသေးပါ။';
       }
-      if (code === 'auth/invalid-email') {
-        return 'Email ပုံစံ မမှန်ကန်ပါ။';
-      }
-      if (code === 'auth/email-already-in-use') {
-        return 'ဤ Email ဖြင့် Account ရှိပြီးသား ဖြစ်ပါသည်။ Login Tab မှ ဝင်ပါ။';
-      }
-      if (code === 'auth/weak-password') {
-        return 'Password သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။';
-      }
-      if (code === 'auth/too-many-requests') {
-        return 'အကြိမ်ကြိမ် မှားယွင်းကြိုးစားထားသဖြင့် ခေတ္တဆိုင်းငံ့ထားပါသည်။ ခဏကြာမှ ပြန်စမ်းပါ။';
-      }
-      if (code === 'auth/network-request-failed') {
-        return 'အင်တာနက်ချိတ်ဆက်မှု မအောင်မြင်ပါ။ Connection စစ်ဆေးပါ။';
-      }
+      if (code === 'auth/invalid-email') return 'Email ပုံစံ မမှန်ကန်ပါ။';
+      if (code === 'auth/email-already-in-use') return 'ဤ Email ဖြင့် Account ရှိပြီးသား ဖြစ်ပါသည်။ Login Tab မှ ဝင်ပါ။';
+      if (code === 'auth/weak-password') return 'Password သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။';
+      if (code === 'auth/too-many-requests') return 'အကြိမ်ကြိမ် မှားယွင်းကြိုးစားထားသဖြင့် ခေတ္တဆိုင်းငံ့ထားပါသည်။';
+      if (code === 'auth/network-request-failed') return 'အင်တာနက်ချိတ်ဆက်မှု မအောင်မြင်ပါ။ Connection စစ်ဆေးပါ။';
       return (mode === 'signup' ? 'Sign Up Error: ' : 'Login Error: ') + raw;
     }
 
     document.getElementById('forgotPasswordBtn')?.addEventListener('click', async () => {
       const email = normalizeAuthEmail(document.getElementById('loginEmail')?.value);
-      if (!email) {
-        return showAlert('Password Reset Link ပို့ရန် Email အရင်ရိုက်ထည့်ပါ။', 'error');
-      }
+      if (!email) return showAlert('Password Reset Link ပို့ရန် Email အရင်ရိုက်ထည့်ပါ။', 'error');
       try {
         await sendPasswordResetEmail(auth, email);
-        showAlert(`${email} သို့ Password Reset Link ပို့ပြီးပါပြီ (Spam/Junk folder ပါ စစ်ပါ)။`);
+        showAlert(`${email} သို့ Password Reset Link ပို့ပြီးပါပြီ။`);
       } catch (err) {
         showAlert(formatAuthErrorMessage(err, 'login'), 'error');
       }
@@ -861,10 +1030,7 @@
       if (!email) return showAlert('Email ထည့်ပါ။', 'error');
 
       const btn = document.getElementById('signupBtn');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Creating...';
-      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }
       pendingSignupName = name;
       try {
         await persistenceReady;
@@ -882,10 +1048,7 @@
         pendingSignupName = '';
         showAlert(formatAuthErrorMessage(err, 'signup'), 'error');
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Create Account & Login';
-        }
+        if (btn) { btn.disabled = false; btn.textContent = 'Create Account & Login'; }
       }
     });
 
@@ -937,6 +1100,7 @@
         const el = document.getElementById('userNameDisplay');
         if (el) el.textContent = currentUserName;
         window.syncMyanmarClockFields();
+        window.refreshGeoCheck(false);
         window.loadMyRequests(false);
         pollTimer = setInterval(() => window.loadMyRequests(false), 30000);
       }
@@ -955,7 +1119,6 @@
       } catch (_) {}
 
       const authDisplayName = safeTrim(user.displayName);
-
       const validAuthName = authDisplayName && authDisplayName !== emailPrefix ? authDisplayName : '';
       const validCachedName =
         (cachedByUid && cachedByUid !== emailPrefix ? cachedByUid : '') ||
@@ -986,9 +1149,7 @@
         if (safeTrim(user.displayName) !== resolved) {
           try { await updateProfile(user, { displayName: resolved }); } catch (_) {}
         }
-        if (!validSheetName) {
-          syncUserProfileToSheet(user, resolved);
-        }
+        if (!validSheetName) syncUserProfileToSheet(user, resolved);
       }
       return resolved;
     }
@@ -999,14 +1160,9 @@
       const password = document.getElementById('loginPassword')?.value ?? '';
       const btn = document.getElementById('loginBtn');
 
-      if (!email || !password) {
-        return showAlert('Email နှင့် Password ထည့်ပါ။', 'error');
-      }
+      if (!email || !password) return showAlert('Email နှင့် Password ထည့်ပါ။', 'error');
 
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Logging in...';
-      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Logging in...'; }
 
       try {
         await persistenceReady;
@@ -1030,10 +1186,7 @@
       } catch (err) {
         showAlert(formatAuthErrorMessage(err, 'login'), 'error');
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Login';
-        }
+        if (btn) { btn.disabled = false; btn.textContent = 'Login'; }
       }
     });
 
@@ -1047,9 +1200,7 @@
         const resolved = await resolveUserName(user);
         if (resolved && resolved !== currentUserName && activeUiUid === user.uid) {
           applyUserNameToUI(user, resolved);
-          if (!isSecurityOfficer(user.email)) {
-            window.loadMyRequests(false);
-          }
+          if (!isSecurityOfficer(user.email)) window.loadMyRequests(false);
         }
       } catch (_) {}
     }
@@ -1083,11 +1234,7 @@
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
       stopPolling();
-      try {
-        await signOut(auth);
-      } catch (err) {
-        showAlert('Logout Error: ' + (err?.message || err), 'error');
-      }
+      try { await signOut(auth); } catch (err) { showAlert('Logout Error: ' + (err?.message || err), 'error'); }
     });
 
     document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
@@ -1134,37 +1281,54 @@
 
       if (!position || !location) return showAlert('Position နှင့် Location ကို ပြည့်စုံစွာ ရွေးချယ်/ရိုက်ထည့်ပါ။', 'error');
 
-      const payload = {
-        action: 'create',
-        requestId: 'REQ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        uid: auth.currentUser.uid,
-        email: currentUserEmail,
-        name: currentUserName,
-        phone: safeTrim(document.getElementById('attPhone')?.value),
-        position,
-        location,
-        date: attDateVal,
-        time: attTimeVal,
-        status,
-        leaveType,
-        leaveStartDate,
-        leaveEndDate,
-        leaveDays,
-        leaveReason,
-        attachmentName: status === 'Leave' ? leaveProofData.fileName : '',
-        attachmentMimeType: status === 'Leave' ? leaveProofData.mimeType : '',
-        attachmentBase64: status === 'Leave' ? leaveProofData.base64 : '',
-        approvalStatus,
-        officialLeave: status === 'Leave' ? 'NO' : 'YES'
-      };
-
       const btn = document.getElementById('submitAttBtn');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Submitting...';
-      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Checking GPS & Submitting...'; }
 
       try {
+        // 1. Once-per-day rule for In Time / Out Time
+        if (status === 'In Time' || status === 'Out Time') {
+          const alreadyStamped = await hasAlreadyStampedToday(status, attDateVal);
+          if (alreadyStamped) {
+            return showAlert(`${attDateVal} အတွက် ${status} ကို ၁ ကြိမ် မှတ်တမ်းတင်ပြီးသား ဖြစ်ပါသည်။ တစ်ရက်လျှင် ၁ ကြိမ်သာ ရပါမည်။`, 'error');
+          }
+        }
+
+        // 2. Admin Geofence rule for In Time / Out Time
+        let geoResult = { ok: true, coords: null, distanceMeters: null };
+        if (status === 'In Time' || status === 'Out Time') {
+          geoResult = await window.verifyAdminLocationGeofence(locSelect, status);
+          if (!geoResult.ok) {
+            return showAlert(geoResult.message, 'error');
+          }
+        }
+
+        const payload = {
+          action: 'create',
+          requestId: 'REQ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          uid: auth.currentUser.uid,
+          email: currentUserEmail,
+          name: currentUserName,
+          phone: safeTrim(document.getElementById('attPhone')?.value),
+          position,
+          location,
+          gpsLat: geoResult.coords ? geoResult.coords.lat : '',
+          gpsLng: geoResult.coords ? geoResult.coords.lng : '',
+          gpsDistanceMeters: geoResult.distanceMeters ?? '',
+          date: attDateVal,
+          time: attTimeVal,
+          status,
+          leaveType,
+          leaveStartDate,
+          leaveEndDate,
+          leaveDays,
+          leaveReason,
+          attachmentName: status === 'Leave' ? leaveProofData.fileName : '',
+          attachmentMimeType: status === 'Leave' ? leaveProofData.mimeType : '',
+          attachmentBase64: status === 'Leave' ? leaveProofData.base64 : '',
+          approvalStatus,
+          officialLeave: status === 'Leave' ? 'NO' : 'YES'
+        };
+
         await fetch(GOOGLE_SHEET_WEBAPP_URL, {
           method: 'POST',
           mode: 'no-cors',
@@ -1172,10 +1336,24 @@
           body: JSON.stringify(payload)
         });
 
+        if (status === 'In Time' || status === 'Out Time') {
+          markLocalDailyRecord(auth.currentUser.uid, currentUserEmail, attDateVal, status);
+          sheetRecords.push({
+            Uid: auth.currentUser.uid,
+            Email: currentUserEmail,
+            Name: currentUserName,
+            Date: attDateVal,
+            Time: attTimeVal,
+            Status: status,
+            Location: location,
+            Position: position
+          });
+        }
+
         showAlert(
           status === 'Leave'
             ? `ခွင့်တင်ချက် (${leaveDays} ရက်) ကို Security Officer ထံ ပို့ပြီးပါပြီ။`
-            : `Attendance (${status}) ကို မြန်မာစံတော်ချိန် ${attDateVal} ${attTimeVal} ဖြင့် သိမ်းဆည်းပြီးပါပြီ။`
+            : `Attendance (${status}) ကို ${location} (${geoResult.distanceMeters}m) တွင် ${attDateVal} ${attTimeVal} ဖြင့် သိမ်းဆည်းပြီးပါပြီ။`
         );
 
         document.getElementById('position').value = '';
@@ -1200,19 +1378,14 @@
       } catch (err) {
         showAlert('Error: ' + (err?.message || err), 'error');
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Submit Attendance';
-        }
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Attendance'; }
       }
     });
 
     window.toggleCategoriesPanel = function() {
       const panel = document.getElementById('categoriesPanel');
       panel.classList.toggle('hidden');
-      if (!panel.classList.contains('hidden')) {
-        window.renderCategoriesSummary();
-      }
+      if (!panel.classList.contains('hidden')) window.renderCategoriesSummary();
     };
 
     window.setCategoryMode = function(mode) {
@@ -1240,9 +1413,7 @@
 
       const filtered = records.filter(r => {
         const d = normalizeDateStr(r?.Date || r?.LeaveStartDate);
-        if (categoryMode === 'day' && selectedMonth) {
-          return d.startsWith(selectedMonth);
-        }
+        if (categoryMode === 'day' && selectedMonth) return d.startsWith(selectedMonth);
         return true;
       });
 
@@ -1252,28 +1423,17 @@
       filtered.forEach(r => {
         const d = normalizeDateStr(r?.Date || r?.LeaveStartDate);
         const key = categoryMode === 'day' ? (d || 'Unknown') : (d ? d.slice(0, 7) : 'Unknown');
-        if (!groups.has(key)) {
-          groups.set(key, { period: key, inTime: 0, outTime: 0, leave: 0, approvedLeave: 0, pendingLeave: 0 });
-        }
+        if (!groups.has(key)) groups.set(key, { period: key, inTime: 0, outTime: 0, leave: 0, approvedLeave: 0, pendingLeave: 0 });
         const g = groups.get(key);
         const st = safeTrim(r?.Status);
         const days = Math.max(1, Number(r?.LeaveDays || 1) || 1);
 
-        if (st === 'In Time') {
-          g.inTime += 1;
-          totalIn += 1;
-        } else if (st === 'Out Time') {
-          g.outTime += 1;
-          totalOut += 1;
-        } else if (st === 'Leave') {
-          g.leave += days;
-          totalLeave += days;
-          if (r?.ApprovalStatus === 'Approved') {
-            g.approvedLeave += days;
-            totalApprovedLeave += days;
-          } else if (isPendingLeave(r)) {
-            g.pendingLeave += days;
-          }
+        if (st === 'In Time') { g.inTime += 1; totalIn += 1; }
+        else if (st === 'Out Time') { g.outTime += 1; totalOut += 1; }
+        else if (st === 'Leave') {
+          g.leave += days; totalLeave += days;
+          if (r?.ApprovalStatus === 'Approved') { g.approvedLeave += days; totalApprovedLeave += days; }
+          else if (isPendingLeave(r)) g.pendingLeave += days;
         }
       });
 
@@ -1311,14 +1471,10 @@
         sheetRecords = await fetchSheetJson(`${GOOGLE_SHEET_WEBAPP_URL}?t=${Date.now()}`);
         renderPendingLeaves();
         window.renderOfficerTable();
-        if (!document.getElementById('categoriesPanel')?.classList.contains('hidden')) {
-          window.renderCategoriesSummary();
-        }
+        if (!document.getElementById('categoriesPanel')?.classList.contains('hidden')) window.renderCategoriesSummary();
       } catch (err) {
-        document.getElementById('pendingLeaveTableBody').innerHTML =
-          '<tr><td colspan="9" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
-        document.getElementById('attendanceTableBody').innerHTML =
-          '<tr><td colspan="11" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
+        document.getElementById('pendingLeaveTableBody').innerHTML = '<tr><td colspan="9" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
+        document.getElementById('attendanceTableBody').innerHTML = '<tr><td colspan="11" class="text-center py-4 text-red-500">Data ဆွဲယူ၍မရပါ။</td></tr>';
       }
     };
 
@@ -1326,10 +1482,7 @@
       const td = document.createElement('td');
       td.className = 'px-3 py-2 text-center';
       const url = getPhotoUrl(row);
-      if (!url) {
-        td.textContent = '-';
-        return td;
-      }
+      if (!url) { td.textContent = '-'; return td; }
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = '🖼️ ကြည့်ရန်';
@@ -1342,7 +1495,6 @@
     function createActionButtons(row) {
       const wrap = document.createElement('div');
       wrap.className = 'flex items-center justify-center gap-1.5 whitespace-nowrap';
-
       const key = getRowKey(row);
       const isBusy = busyRequestIds.has(key);
 
@@ -1369,7 +1521,6 @@
       const tbody = document.getElementById('pendingLeaveTableBody');
       const badge = document.getElementById('pendingCountBadge');
       const records = Array.isArray(sheetRecords) ? sheetRecords : [];
-
       const pending = records.filter(isPendingLeave);
       badge.textContent = String(pending.length);
       tbody.innerHTML = '';
@@ -1382,31 +1533,18 @@
       pending.forEach(row => {
         const tr = document.createElement('tr');
         tr.className = 'border-b border-amber-100 hover:bg-amber-50/60';
-
-        const vals = [
-          row?.Name,
-          row?.Position,
-          row?.Location,
-          formatDateRange(row),
-          row?.LeaveDays ? `${row.LeaveDays} ရက်` : '-',
-          row?.LeaveType,
-          row?.LeaveReason
-        ];
-
+        const vals = [row?.Name, row?.Position, row?.Location, formatDateRange(row), row?.LeaveDays ? `${row.LeaveDays} ရက်` : '-', row?.LeaveType, row?.LeaveReason];
         vals.forEach((val, idx) => {
           const td = document.createElement('td');
           td.className = `px-3 py-2 ${idx === 0 ? 'font-bold text-slate-900' : ''}`;
           td.textContent = val ?? '';
           tr.appendChild(td);
         });
-
         tr.appendChild(createPhotoCell(row));
-
         const actionTd = document.createElement('td');
         actionTd.className = 'px-3 py-2 text-center';
         actionTd.appendChild(createActionButtons(row));
         tr.appendChild(actionTd);
-
         tbody.appendChild(tr);
       });
     }
@@ -1416,11 +1554,7 @@
       const leaveOnly = document.getElementById('pendingOnlyFilter')?.checked;
       tbody.innerHTML = '';
 
-      const rows = (Array.isArray(sheetRecords) ? sheetRecords : []).filter(r => {
-        if (!leaveOnly) return true;
-        return safeTrim(r?.Status) === 'Leave';
-      });
-
+      const rows = (Array.isArray(sheetRecords) ? sheetRecords : []).filter(r => leaveOnly ? safeTrim(r?.Status) === 'Leave' : true);
       if (rows.length === 0) {
         tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4">မှတ်တမ်းမရှိသေးပါ။</td></tr>';
         return;
@@ -1429,27 +1563,19 @@
       rows.forEach(row => {
         const tr = document.createElement('tr');
         tr.className = 'border-b hover:bg-gray-50';
-
         const cells = [
-          row?.Name ?? '',
-          row?.Position ?? '',
-          row?.Location ?? '',
+          row?.Name ?? '', row?.Position ?? '', row?.Location ?? '',
           safeTrim(row?.Status) === 'Leave' ? formatDateRange(row) : normalizeDateStr(row?.Date),
-          normalizeTimeStr(row?.Time),
-          row?.Status ?? '',
-          row?.LeaveType ?? '',
+          normalizeTimeStr(row?.Time), row?.Status ?? '', row?.LeaveType ?? '',
           safeTrim(row?.Status) === 'Leave' && row?.LeaveDays ? `${row.LeaveDays} ရက်` : '-'
         ];
-
         cells.forEach((val, idx) => {
           const td = document.createElement('td');
           td.className = `px-3 py-2 ${idx === 0 ? 'font-semibold text-slate-800' : ''}`;
           td.textContent = val;
           tr.appendChild(td);
         });
-
         tr.appendChild(createPhotoCell(row));
-
         const appTd = document.createElement('td');
         appTd.className = 'px-3 py-2';
         const val = row?.ApprovalStatus || '';
@@ -1458,14 +1584,10 @@
         else if (val === 'Rejected') appTd.className += ' text-red-600 font-bold';
         appTd.textContent = formatDecisionLabel(val);
         tr.appendChild(appTd);
-
         const actionTd = document.createElement('td');
         actionTd.className = 'px-3 py-2 text-center';
-        if (isPendingLeave(row)) {
-          actionTd.appendChild(createActionButtons(row));
-        } else {
-          actionTd.textContent = '-';
-        }
+        if (isPendingLeave(row)) actionTd.appendChild(createActionButtons(row));
+        else actionTd.textContent = '-';
         tr.appendChild(actionTd);
         tbody.appendChild(tr);
       });
@@ -1494,11 +1616,9 @@
             approvedBy: currentUserName
           })
         });
-
         row.ApprovalStatus = decision;
         row.OfficialLeave = decision === 'Approved' ? 'YES' : 'NO';
         row.ApprovedBy = currentUserName;
-
         showAlert(`${row?.Name || 'ဝန်ထမ်း'} ၏ ခွင့်တင်ချက်ကို "${formatDecisionLabel(decision)}" အဖြစ် သတ်မှတ်ပြီးပါပြီ။`);
         setTimeout(() => window.loadSheetData(), 1200);
       } catch (err) {
@@ -1516,15 +1636,14 @@
 
       try {
         const all = await fetchSheetJson(`${GOOGLE_SHEET_WEBAPP_URL}?t=${Date.now()}`);
+        if (Array.isArray(all)) sheetRecords = all;
+
         const uid = auth.currentUser?.uid || '';
         const cleanCurrentName = safeTrim(currentUserName);
 
         const mine = (Array.isArray(all) ? all : []).filter(r => {
           if (safeTrim(r?.Status) !== 'Leave') return false;
-          const rUid = safeTrim(r?.Uid ?? r?.UID);
-          const rEmail = normalizeAuthEmail(r?.Email);
-          const rName = safeTrim(r?.Name);
-          return (uid && rUid === uid) || (currentUserEmail && rEmail === currentUserEmail) || (cleanCurrentName && rName === cleanCurrentName);
+          return isSameUserRecord(r, uid, currentUserEmail, cleanCurrentName);
         });
 
         let newlyDecided = [];
@@ -1565,18 +1684,10 @@
         mine.forEach(r => {
           const tr = document.createElement('tr');
           tr.className = 'border-b';
-
           const statusVal = r?.ApprovalStatus || '';
-          const statusClass =
-            statusVal === 'Approved' ? 'text-emerald-700 font-bold' :
-            statusVal === 'Rejected' ? 'text-red-700 font-bold' :
-            'text-amber-700 font-bold';
-
+          const statusClass = statusVal === 'Approved' ? 'text-emerald-700 font-bold' : statusVal === 'Rejected' ? 'text-red-700 font-bold' : 'text-amber-700 font-bold';
           const photoUrl = getPhotoUrl(r);
-          const photoHtml = photoUrl
-            ? `<button type="button" onclick="openPhotoModal('${photoUrl.replace(/'/g, "\\'")}', 'My Leave Photo')" class="text-sky-700 underline font-semibold">ကြည့်ရန်</button>`
-            : '-';
-
+          const photoHtml = photoUrl ? `<button type="button" onclick="openPhotoModal('${photoUrl.replace(/'/g, "\\'")}', 'My Leave Photo')" class="text-sky-700 underline font-semibold">ကြည့်ရန်</button>` : '-';
           tr.innerHTML = `
             <td class="px-3 py-2">${formatDateRange(r)}</td>
             <td class="px-3 py-2">${r?.LeaveDays ? `${r.LeaveDays} ရက်` : '-'}</td>
@@ -1594,9 +1705,7 @@
     };
 
     window.exportToCSV = function() {
-      if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) {
-        return showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
-      }
+      if (!Array.isArray(sheetRecords) || sheetRecords.length === 0) return showAlert('Export လုပ်ရန် Data မရှိပါ။', 'error');
       const headers = ['Name', 'Position', 'Location', 'Date', 'LeaveStartDate', 'LeaveEndDate', 'LeaveDays', 'Time', 'Status', 'LeaveType', 'LeaveReason', 'AttachmentUrl', 'ApprovalStatus', 'OfficialLeave', 'ApprovedBy'];
       const rows = [headers.join(',')];
       sheetRecords.forEach(r => {
